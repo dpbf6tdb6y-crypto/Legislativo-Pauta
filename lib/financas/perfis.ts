@@ -17,7 +17,7 @@ export type Permissao =
 export const PERFIS: Record<string, { nome: string; pode: Permissao[] }> = {
   prefeito: { nome: 'Prefeito', pode: ['cobrar', 'orcamento', 'contratos', 'conferir', 'folha', 'folha_nomes', 'apontamentos', 'auditoria', 'auditoria_gerir', 'documentos', 'documentos_enviar', 'documentos_decidir', 'projetos', 'projetos_gerir', 'projetos_aprovar'] },
   // o Vice consulta e cobra como o Prefeito; não assina nem decide documento e não vê nome de servidor
-  vice_prefeito: { nome: 'Vice-Prefeito', pode: ['cobrar', 'orcamento', 'contratos', 'conferir', 'apontamentos', 'auditoria', 'auditoria_gerir', 'documentos'] },
+  vice_prefeito: { nome: 'Vice-Prefeita', pode: ['cobrar', 'orcamento', 'contratos', 'conferir', 'apontamentos', 'auditoria', 'auditoria_gerir', 'documentos'] },
   // o Assessor consulta, cobra e leva ao controlador; não encerra cobrança, não assina nem decide
   assessor_governanca: { nome: 'Assessor de Governança', pode: ['cobrar', 'orcamento', 'contratos', 'apontamentos', 'auditoria', 'documentos'] },
   controlador: { nome: 'Controlador', pode: ['problema_validar', 'cobrar', 'orcamento', 'contratos', 'conferir', 'folha', 'folha_nomes', 'apontamentos', 'apontamentos_classificar', 'regras_aprovar', 'auditoria', 'auditoria_gerir', 'documentos', 'documentos_enviar', 'documentos_parecer', 'projetos', 'projetos_gerir', 'projetos_aprovar'] },

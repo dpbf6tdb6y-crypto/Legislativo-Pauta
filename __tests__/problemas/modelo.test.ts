@@ -1,6 +1,6 @@
 // Regras comuns de origem, fase e histórico (lib/problemas/modelo.ts).
 import { describe, expect, it } from 'vitest';
-import { cargoDe } from '@/lib/cargos';
+import { cargoDe, rotuloCargo } from '@/lib/cargos';
 import { aplicar, desfazer, fraseSituacao, levantar, lugarDaFase, ultimoDesfazivel, type Situacao } from '@/lib/problemas/modelo';
 
 const d = (data: string, extra: Record<string, string> = {}) => ({ data, quem: 'Ana', texto: 'registro', ...extra });
@@ -82,6 +82,8 @@ describe('frase, lugar e cargo', () => {
   it('o cargo do cadastro vale mais que o do perfil do Compliance', () => {
     expect(cargoDe({ cargo: 'Prefeito', gestaoPerfil: 'assessor_governanca' })).toBe('Prefeito');
     expect(cargoDe({ cargo: null, gestaoPerfil: 'vice_prefeito' })).toBe('Vice-Prefeito');
+    expect(rotuloCargo('Vice-Prefeito')).toBe('Vice-Prefeita');
+    expect(rotuloCargo('Prefeito')).toBe('Prefeito');
     expect(cargoDe({ cargo: 'Imperador', gestaoPerfil: 'controlador' })).toBe(null);
   });
 });
