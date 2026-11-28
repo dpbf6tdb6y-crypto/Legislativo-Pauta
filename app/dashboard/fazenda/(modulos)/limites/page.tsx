@@ -1,10 +1,12 @@
 import { exigir } from '@/lib/financas/auth';
 import { brl, brlCurto, pct } from '@/lib/financas/dinheiro';
+import { getParametros } from '@/lib/compliance/hoje';
+import { pagoContraReceita } from '@/lib/financas/painel/fiscal';
 import { anoMaisRecente, carregarPainel, partesObrigatorias } from '@/lib/financas/painel/compliance';
 import { SELO_OFICIAL, selosDaExecucao } from '@/lib/financas/coleta/selos';
 import SeloDado from '@/app/dashboard/fazenda/_componentes/SeloDado';
 import MedidoresLimites from '@/app/dashboard/fazenda/_componentes/MedidoresLimites';
-import { carregarPessoal, carregarRREO } from '@/lib/financas/painel/carregar';
+import { carregarExecucao, carregarPessoal, carregarReceita, carregarRREO } from '@/lib/financas/painel/carregar';
 import { GraficoColunas } from '@/app/dashboard/fazenda/_componentes/Graficos';
 import { BarraPartes, EvolucaoAno, MES_CURTO, MES_LONGO, Numero, QuadroRestos, reais, SeletorMes, textoSaldo } from '@/app/dashboard/fazenda/_componentes/BlocosFinancas';
 
@@ -30,7 +32,11 @@ export default async function Limites({ searchParams }: { searchParams: { ano?: 
   const g = (k: string, per = q) => rgf.find((i) => i.periodo === per && i.chave === k)?.valor;
   const r = (k: string, per = b) => rreo.find((i) => i.periodo === per && i.chave === k)?.valor;
 
-  const saldo = p.acumulado.receita - p.acumulado.pago;
+  // ano até o último mês coletado: definição única de receita × despesa paga
+  const [exeAno, recAno] = await Promise.all([carregarExecucao(db, hoje), carregarReceita(db, hoje)]);
+  const unico = p.ate === p.mesesDisponiveis.at(-1) && exeAno?.ano === ano ? pagoContraReceita(exeAno, recAno) : null;
+  const recPer = unico?.receita ?? p.acumulado.receita, pagoPer = unico?.pago ?? p.acumulado.pago;
+  const saldo = recPer - pagoPer;
   let acum = Z;
   const saldos = p.meses.map((m) => { acum += m.receita - m.pago; return { rotulo: MES_CURTO[m.mes], valor: reais(acum) }; });
   const camaraPct = p.camara.teto ? (Number(p.camara.empenhado) / Number(p.camara.teto)) * 100 : null;
@@ -52,12 +58,12 @@ export default async function Limites({ searchParams }: { searchParams: { ano?: 
         <SeletorMes meses={p.mesesDisponiveis} atual={p.ate} ano={ano} />
       </div>
 
-      <MedidoresLimites pes={pes} rreo={rreoResumo} camaraPct={camaraPct} camaraAte={p.ate} camaraAno={p.ano} />
+      <MedidoresLimites pes={pes} rreo={rreoResumo} camaraPct={camaraPct} camaraAte={p.ate} camaraAno={p.ano} camaraProjecaoPct={p.camara.teto && p.camara.dotAtual > BigInt(0) ? (Number(p.camara.dotAtual) / Number(p.camara.teto)) * 100 : null} parametros={(await getParametros(db)).parametros} />
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
-        <Numero titulo="Receita líquida" valor={brlCurto(p.acumulado.receita)} detalhe="corrente + capital − deduções" selo={<SeloDado selo={selos.receita} />} />
+        <Numero titulo="Receita líquida" valor={brlCurto(recPer)} detalhe="corrente + capital − deduções" selo={<SeloDado selo={selos.receita} />} />
         <Numero titulo="Empenhado" valor={brlCurto(p.acumulado.empenhado)} detalhe="comprometido no período" selo={<SeloDado selo={selos.empenhado} />} />
-        <Numero titulo="Pago" valor={brlCurto(p.acumulado.pago)} detalhe="só do exercício, sem restos a pagar" selo={<SeloDado selo={selos.pago} />} />
+        <Numero titulo="Pago" valor={brlCurto(pagoPer)} detalhe="só do exercício, sem restos a pagar" selo={<SeloDado selo={selos.pago} />} />
         <Numero titulo="Saldo do exercício" valor={textoSaldo(saldo)} tom={saldo < Z ? 'alerta' : 'bom'} detalhe={saldo < Z ? 'pago acima da receita arrecadada no período' : 'a receita cobriu o que foi pago'} />
       </div>
 

@@ -2,6 +2,7 @@
 // Tudo fica registrado em EventoAuditoria: o histórico não se apaga nem se edita.
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { STATUS_PONTO, type StatusPonto } from './regras';
+import { aoCriarPonto, aoMudarStatus, aoRegistrarEvento, conferirEncerramento } from '@/lib/compliance/ligacao';
 
 const curto = (s: unknown, n: number) => String(s ?? '').trim().slice(0, n);
 
@@ -27,25 +28,30 @@ async function pontoDa(db: DbPrefeitura, id: number) {
 
 export async function criarPonto(db: DbPrefeitura, por: string, d: {
   orgaoCod: string; titulo: string; descricao?: string; baseLegal?: string; prazo?: Date | null;
-  origem?: 'manual' | 'apontamento' | 'sugestao'; origemRef?: string;
+  origem?: 'manual' | 'apontamento' | 'sugestao'; origemRef?: string; perfil?: string;
+  /** ponto criado para dar ciência de uma decisão: não é pedido de explicação */
+  daDecisao?: boolean;
 }) {
   const o = await orgaoValido(db, d.orgaoCod);
   const titulo = curto(d.titulo, 200);
   if (!titulo) throw new Error('Informe o que está sendo cobrado');
   const origemRef = curto(d.origemRef, 120);
   if (origemRef) {
-    const ja = await db.pontoAuditoria.findFirst({ where: { origemRef, orgaoCod: d.orgaoCod } });
+    // ponto cancelado (ex.: "Desfazer") não impede cobrar de novo; nos riscos da tela Hoje, o já resolvido também não
+    const livres = origemRef.startsWith('hoje:') ? ['cancelado', 'resolvido'] : ['cancelado'];
+    const ja = await db.pontoAuditoria.findFirst({ where: { origemRef, orgaoCod: d.orgaoCod, status: { notIn: livres } } });
     if (ja) return ja;
   }
   const p = await db.pontoAuditoria.create({
     data: {
       prefeituraId: '', orgaoCod: o.orgaoCod, orgaoNome: o.orgaoNome, titulo, descricao: curto(d.descricao, 3000),
-      baseLegal: curto(d.baseLegal, 300), origem: d.origem ?? 'manual', origemRef, prazo: d.prazo ?? null, criadoPor: por,
+      baseLegal: curto(d.baseLegal, 300), origem: d.origem ?? 'manual', origemRef, prazo: d.prazo ?? null, criadoPor: por, criadoPorPerfil: d.perfil ?? '',
     },
   });
   await db.eventoAuditoria.create({
     data: { prefeituraId: '', pontoId: p.id, tipo: 'criado', por, texto: d.prazo ? `Prazo: ${d.prazo.toLocaleDateString('pt-BR')}` : 'Sem prazo definido' },
   });
+  if (!d.daDecisao) await aoCriarPonto(db, p, por);
   return p;
 }
 
@@ -66,6 +72,7 @@ export async function registrarEvento(db: DbPrefeitura, por: string, d: { pontoI
   if (data.status && data.status !== p.status)
     await db.eventoAuditoria.create({ data: { prefeituraId: '', pontoId: p.id, tipo: 'status', por, texto: `${p.status} → ${data.status}` } });
   await db.pontoAuditoria.updateMany({ where: { id: p.id }, data });
+  await aoRegistrarEvento(db, p, { tipo: d.tipo, texto, por, novoPrazo: d.novoPrazo });
 }
 
 /**
@@ -86,8 +93,10 @@ export async function mudarStatus(db: DbPrefeitura, por: string, pontoId: number
   if (p.status === status) return;
   if ((status === 'resolvido' || status === 'cancelado') && !curto(motivo, 1000))
     throw new Error(status === 'resolvido' ? 'Diga o que comprovou a solução' : 'Diga por que o ponto foi cancelado');
+  await conferirEncerramento(db, p, status);
   await db.eventoAuditoria.create({ data: { prefeituraId: '', pontoId: p.id, tipo: 'status', por, texto: `${p.status} → ${status}${motivo ? `: ${curto(motivo, 1000)}` : ''}` } });
   await db.pontoAuditoria.updateMany({ where: { id: p.id }, data: { status, atualizadoEm: new Date() } });
+  await aoMudarStatus(db, p, status, por, curto(motivo, 1000));
 }
 
 export async function definirResponsavel(db: DbPrefeitura, por: string, orgaoCod: string, nome: string, cargo: string) {

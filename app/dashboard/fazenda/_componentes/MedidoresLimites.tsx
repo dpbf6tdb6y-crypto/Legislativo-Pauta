@@ -2,6 +2,7 @@
 // Cada um mostra o valor apurado e o traço do limite da lei. Só descreve; a leitura jurídica é de quem analisa.
 import Link from 'next/link';
 import Medidor from './Medidor';
+import { estadoCamara, nivelDoSinal, PARAMETROS_PADRAO, type Parametros } from '@/lib/compliance/faixas';
 import { nivelDoLRF, type Nivel, type PessoalLRF, type ResumoRREO } from '@/lib/financas/painel/fiscal';
 
 const pct1 = (v: number) => `${v.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`;
@@ -10,12 +11,14 @@ const MES_ABREV = ['', 'janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho
 
 interface Item { chave: string; titulo: string; periodo: string; valor: number; escala: number; marcas: { valor: number; rotulo: string }[]; nivel: Nivel }
 
-export default function MedidoresLimites({ pes, rreo, camaraPct, camaraAte, camaraAno }: {
+export default function MedidoresLimites({ pes, rreo, camaraPct, camaraAte, camaraAno, camaraProjecaoPct = null, parametros = PARAMETROS_PADRAO }: {
   pes: PessoalLRF | null;
   rreo: ResumoRREO | null;
   camaraPct: number | null;      // % do teto do art. 29-A já empenhado
   camaraAte: number;             // mês até o qual o empenhado foi lido
   camaraAno: number;
+  camaraProjecaoPct?: number | null; // dotação atualizada da Câmara ÷ teto (estimativa)
+  parametros?: Parametros;
 }) {
   const itens: Item[] = [];
   if (pes) {
@@ -43,7 +46,7 @@ export default function MedidoresLimites({ pes, rreo, camaraPct, camaraAte, cama
       chave: 'camara', titulo: 'Câmara · do teto',
       periodo: `jan a ${MES_ABREV[camaraAte]}/${camaraAno} · empenhado`,
       valor: camaraPct, escala: Math.max(120, Math.ceil((camaraPct * 1.1) / 10) * 10),
-      marcas: [{ valor: 100, rotulo: 'Teto do art. 29-A' }], nivel: camaraPct > 100 ? 'atencao' : camaraPct >= 90 ? 'observacao' : 'ok',
+      marcas: [{ valor: 100, rotulo: 'Teto do art. 29-A' }], nivel: nivelDoSinal(estadoCamara(camaraPct, camaraProjecaoPct, parametros).sinal),
     });
   }
   if (!itens.length) return null;

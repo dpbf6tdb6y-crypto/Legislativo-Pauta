@@ -17,6 +17,7 @@ function atualizar(orgaoCod: string) {
   revalidatePath(`/dashboard/fazenda/auditoria/${orgaoCod}`);
   revalidatePath(`/dashboard/fazenda/reuniao/${orgaoCod}`);
   revalidatePath('/dashboard/fazenda/resumo');
+  revalidatePath('/dashboard/fazenda/hoje');
 }
 
 export async function acaoCriarPonto(f: FormData) {
@@ -25,7 +26,7 @@ export async function acaoCriarPonto(f: FormData) {
   const origemRef = txt(f, 'origemRef');
   const p = await A.criarPonto(db, s.nome, {
     orgaoCod, titulo: txt(f, 'titulo'), descricao: txt(f, 'descricao'), baseLegal: txt(f, 'baseLegal'), prazo: A.lerData(f.get('prazo')),
-    origem: origemRef.startsWith('apontamento:') ? 'apontamento' : origemRef ? 'sugestao' : 'manual', origemRef,
+    origem: origemRef.startsWith('apontamento:') ? 'apontamento' : origemRef ? 'sugestao' : 'manual', origemRef, perfil: s.perfil,
   });
   await registrar(s, 'alterar', 'Auditoria', `ponto #${p.id} na secretaria ${orgaoCod}: ${p.titulo}`);
   atualizar(orgaoCod);
@@ -57,6 +58,25 @@ export async function acaoResponsavel(f: FormData) {
   await A.definirResponsavel(db, s.nome, orgaoCod, txt(f, 'nome'), txt(f, 'cargo'));
   await registrar(s, 'alterar', 'Auditoria', `responsável da secretaria ${orgaoCod}`);
   atualizar(orgaoCod);
+}
+
+/** Tela de responsáveis: grava só o que mudou; nome em branco não altera nada. */
+export async function acaoResponsaveisEmLote(f: FormData) {
+  const { s, db } = await exigirGestao();
+  const atuais = await db.responsavelSecretaria.findMany();
+  const mudou: string[] = [];
+  for (const [campo, valor] of Array.from(f.entries())) {
+    const orgaoCod = /^nome_(\d{1,6})$/.exec(campo)?.[1];
+    if (!orgaoCod) continue;
+    const nome = String(valor).trim(), cargo = txt(f, `cargo_${orgaoCod}`).trim();
+    const a = atuais.find((r) => r.orgaoCod === orgaoCod);
+    if (!nome || (a && a.nome === nome && a.cargo === cargo)) continue;
+    await A.definirResponsavel(db, s.nome, orgaoCod, nome, cargo);
+    mudou.push(orgaoCod);
+  }
+  if (mudou.length) await registrar(s, 'alterar', 'Auditoria', `responsáveis das secretarias ${mudou.join(', ')}`);
+  revalidatePath('/dashboard/fazenda/auditoria/responsaveis');
+  for (const o of mudou) atualizar(o);
 }
 
 export async function acaoReuniao(f: FormData) {

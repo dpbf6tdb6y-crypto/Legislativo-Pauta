@@ -1,11 +1,10 @@
 // Auditoria por secretaria: busca no banco (cliente preso à prefeitura) a ficha de cada secretaria.
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { brl } from '@/lib/financas/dinheiro';
+import { diasAte, ehVigente, vigentesVencendo } from '@/lib/financas/painel/contratos';
 import { ehLegislativo, razaoBp, tempoDecorridoBp } from '@/lib/financas/painel/fiscal';
 import { REGRAS } from '@/lib/financas/regras/motor';
 import { resumoPontos, sugerirOrgao, sugestoesSecretaria, type ResumoPontos, type Sugestao } from './regras';
-
-const DIA = 86400000;
 
 async function anoComDados(db: DbPrefeitura, hoje: Date) {
   const r = await db.despesaOrgaoMes.findFirst({ where: { mes: 0 }, orderBy: { ano: 'desc' }, select: { ano: true } });
@@ -69,10 +68,8 @@ export async function fichaSecretaria(db: DbPrefeitura, orgaoCod: string, hoje: 
   // só ligações de certeza alta: a de certeza média pode pôr na secretaria um contrato de outra área
   const ligs = empIds.length ? await db.ligacaoContratoEmpenho.findMany({ where: { empenhoId: { in: empIds }, certeza: 'alta' } }) : [];
   const contratoIds = [...new Set(ligs.map((l) => l.contratoId))];
-  const ate = new Date(hoje.getTime() + diasContrato * DIA);
-  const vencendo = contratoIds.length
-    ? await db.contrato.findMany({ where: { id: { in: contratoIds }, fim: { gte: hoje, lte: ate }, situacao: { contains: 'Vigente' } }, orderBy: { fim: 'asc' } })
-    : [];
+  const doOrgao = contratoIds.length ? await db.contrato.findMany({ where: { id: { in: contratoIds } }, orderBy: { fim: 'asc' } }) : [];
+  const vencendo = vigentesVencendo(doOrgao, hoje, diasContrato);
 
   const apont = await db.apontamento.findMany({ where: { status: { in: ['para_analise', 'procedente'] } }, orderBy: { id: 'desc' } });
   const empSet = new Set(empIds.map(String)), ctrSet = new Set(contratoIds.map(String));
@@ -94,7 +91,7 @@ export async function fichaSecretaria(db: DbPrefeitura, orgaoCod: string, hoje: 
     saldoTexto: `Dotação atualizada ${brl(o.dotAtual)}, empenhado ${brl(o.empenhado)} (diferença ${brl(saldo)}).`,
     // vira sugestão de cobrança só o que vence em até 30 dias; até 90 dias aparece no número da ficha
     contratosVencendo: vencendo
-      .map((c) => ({ id: c.id, numero: c.numero, ano: c.ano, fornecedor: c.fornecedorNome, fim: c.fim!, dias: Math.ceil((c.fim!.getTime() - hoje.getTime()) / DIA) }))
+      .map((c) => ({ id: c.id, numero: c.numero, ano: c.ano, fornecedor: c.fornecedorNome, fim: c.fim!, dias: diasAte(c.fim!, hoje) }))
       .filter((c) => c.dias <= 30),
     apontamentos: apontDoOrgao.map((a) => {
       const r = REGRAS.find((x) => x.codigo === a.regraCodigo);
@@ -155,12 +152,12 @@ export async function contratosSecretaria(db: DbPrefeitura, orgaoCod: string, ho
   const contratos = acc.size ? await db.contrato.findMany({ where: { id: { in: [...acc.keys()] } } }) : [];
   const linhas: ContratoSecretaria[] = contratos.map((c) => {
     const a = acc.get(c.id)!;
-    const vigente = c.situacao.includes('Vigente');
+    const vigente = ehVigente(c.situacao);
     return {
       id: c.id, numero: c.numero, ano: c.ano, fornecedorNome: c.fornecedorNome, fornecedorDoc: c.fornecedorDoc, objeto: c.objeto, situacao: c.situacao,
       inicio: c.inicio, fim: c.fim, valorAtual: c.valorAtual, empenhado: a.emp, liquidado: a.liq, pago: a.pag,
       certeza: a.alta ? 'alta' : 'media',
-      diasParaVencer: c.fim ? Math.ceil((c.fim.getTime() - hoje.getTime()) / DIA) : null, vigente,
+      diasParaVencer: c.fim ? diasAte(c.fim, hoje) : null, vigente,
     };
   });
   // vigentes primeiro; dentro deles, quem vence antes; depois os demais por ano/número

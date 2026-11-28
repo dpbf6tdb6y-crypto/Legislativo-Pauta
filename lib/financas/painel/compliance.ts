@@ -4,6 +4,7 @@ import { secretariaDaLotacao } from '@/lib/financas/painel/folhaServidores';
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { centavos, somar } from '@/lib/financas/dinheiro';
 import { resumoReceita, type ContaReceita, type ResumoReceita } from './fiscal';
+import { vigentesVencendo } from './contratos';
 import { classificaNatureza, classificaReceita, CODIGOS_ART29A, percentual29A, tipoDaConta, type TipoNatureza } from './vinculacao';
 
 const Z = BigInt(0);
@@ -136,7 +137,7 @@ export interface DadosPainel {
   funcoes: { nome: string; valor: bigint }[];
   naturezas: LinhaNatureza[];
   contratos: { vigentes: number; em30: number; em90: number; valor30: bigint };
-  camara: { empenhado: bigint; pago: bigint; loa: bigint; base: bigint | null; pct: number | null; teto: bigint | null; anoBase: number; populacao: number | null };
+  camara: { empenhado: bigint; pago: bigint; loa: bigint; dotAtual: bigint; base: bigint | null; pct: number | null; teto: bigint | null; anoBase: number; populacao: number | null };
   rreo: {
     bimestre: number; posicao: string;
     caixaLiquida: bigint | null; caixaLiquidaAnterior: bigint | null; saldoAnteriores: bigint | null;
@@ -164,7 +165,7 @@ export async function carregarPainel(db: DbPrefeitura, ano: number, ateMes: numb
     db.receitaContaMes.findMany({ where: { ano, mes: ate } }),
     db.despesaFuncaoMes.findMany({ where: { ano, mes: { gt: 0, lte: ate } }, select: { funcaoNome: true, empenhado: true } }),
     db.despesaNaturezaMes.findMany({ where: { ano, mes: { lte: ate } } }),
-    db.contrato.findMany({ where: { situacao: { startsWith: 'Contrato Vigente' } }, select: { fim: true, valorAtual: true } }),
+    db.contrato.findMany({ where: { situacao: { startsWith: 'Contrato Vigente' } }, select: { situacao: true, fim: true, valorAtual: true } }),
     db.indicadorFiscal.findMany({ where: { relatorio: 'RREO', ano: { in: [ano, ano - 1] } } }),
     db.receitaContaMes.findMany({ where: { ano: ano - 1, mes: 12, contaCod: { in: CODIGOS_ART29A } }, select: { arrecAteMes: true } }),
   ]);
@@ -172,9 +173,8 @@ export async function carregarPainel(db: DbPrefeitura, ano: number, ateMes: numb
   const porFuncao = new Map<string, bigint>();
   for (const f of funcoes) porFuncao.set(f.funcaoNome, (porFuncao.get(f.funcaoNome) ?? Z) + f.empenhado);
 
-  const dia = 86400000, agora = hoje.getTime();
-  const vigentes = contratos.filter((c) => c.fim && c.fim.getTime() >= agora - dia);
-  const emDias = (n: number) => vigentes.filter((c) => c.fim!.getTime() <= agora + n * dia);
+  const vigentes = vigentesVencendo(contratos, hoje, Infinity);
+  const emDias = (n: number) => vigentesVencendo(contratos, hoje, n);
 
   const doAno = ind.filter((i) => i.ano === ano);
   const bim = Math.max(0, ...doAno.filter((i) => i.chave === 'rec_realizada').map((i) => i.periodo));
@@ -195,7 +195,7 @@ export async function carregarPainel(db: DbPrefeitura, ano: number, ateMes: numb
     naturezas: agruparNaturezas(nat),
     contratos: { vigentes: vigentes.length, em30: emDias(30).length, em90: emDias(90).length, valor30: somar(emDias(30).map((c) => c.valorAtual)) },
     camara: {
-      empenhado: somar(camara.map((o) => o.empenhado)), pago: somar(camara.map((o) => o.pago)), loa: somar(camara.map((o) => o.dotInicial)),
+      empenhado: somar(camara.map((o) => o.empenhado)), pago: somar(camara.map((o) => o.pago)), loa: somar(camara.map((o) => o.dotInicial)), dotAtual: somar(camara.map((o) => o.dotAtual)),
       base: baseCamara, pct, teto: baseCamara !== null && pct !== null ? (baseCamara * BigInt(Math.round(pct * 10))) / BigInt(1000) : null, anoBase: ano - 1, populacao,
     },
     rreo: bim ? {

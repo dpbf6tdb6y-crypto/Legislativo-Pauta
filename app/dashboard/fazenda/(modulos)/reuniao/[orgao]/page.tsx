@@ -2,6 +2,8 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { exigir } from '@/lib/financas/auth';
+import { problemasDosPontos } from '@/lib/compliance/ciclo';
+import { chaveDoPonto } from '@/lib/compliance/ligacao';
 import { brlCurto, pctBp } from '@/lib/financas/dinheiro';
 import { pode } from '@/lib/financas/perfis';
 import { fichaSecretaria, visaoGeral } from '@/lib/financas/auditoria/dados';
@@ -11,7 +13,7 @@ import { projetosParaAuditoria, QuadroProjetos } from '@/app/dashboard/fazenda/_
 import { acaoCriarPonto, acaoReuniao } from '@/app/dashboard/fazenda/(modulos)/auditoria/acoes';
 
 export const dynamic = 'force-dynamic';
-const ROT: Record<string, string> = { criado: 'novo ponto', resposta: 'respondeu', cobranca: 'cobrado', status: 'mudou a situação', prazo: 'mudou o prazo', nota: 'nota' };
+const ROT: Record<string, string> = { decisao: 'decisão', conclusao: 'conclusão informada', criado: 'novo ponto', resposta: 'respondeu', cobranca: 'cobrado', status: 'mudou a situação', prazo: 'mudou o prazo', nota: 'nota' };
 
 export default async function Reuniao({ params }: { params: { orgao: string } }) {
   const { s, db } = await exigir('auditoria', 'Modo reunião', { detalhe: `secretaria ${params.orgao}` });
@@ -29,6 +31,7 @@ export default async function Reuniao({ params }: { params: { orgao: string } })
   const ativos = ordenarPontos(f.pontos.filter((p) => p.status === 'aberto' || p.status === 'respondido'), hoje);
   const eventos = mudancasDesde(f.pontos.flatMap((p) => p.eventos.map((e) => ({ ...e, titulo: p.titulo }))), f.ultimaReuniao);
   const prazoPadrao = new Date(hoje.getTime() + 15 * 86400000).toISOString().slice(0, 10);
+  const problemas = await problemasDosPontos(db, ativos);
 
   return (
     <div className="min-h-screen bg-slate-50">
@@ -71,7 +74,7 @@ export default async function Reuniao({ params }: { params: { orgao: string } })
         </p>
         <p className="text-base -mt-3">
           <Link href={`/dashboard/fazenda/auditoria/${f.orgao.orgaoCod}/contratos`} className="text-emerald-700 hover:underline">📄 Contratos da secretaria</Link>
-          {f.vencendo.length > 0 && <span className="text-amber-800"> · {f.vencendo.length} vencendo em 90 dias</span>}
+          {f.vencendo.length > 0 && <span className="text-amber-800"> · Contratos que vencem de hoje a 90 dias: {f.vencendo.length}</span>}
         </p>
 
         <section>
@@ -88,7 +91,10 @@ export default async function Reuniao({ params }: { params: { orgao: string } })
         <section className="space-y-3">
           <h2 className="text-xl font-semibold">Pontos em aberto ({ativos.length})</h2>
           {ativos.length === 0 && <p className="text-lg text-slate-500">Nenhum ponto em aberto com esta secretaria.</p>}
-          {ativos.map((p) => <CartaoPonto key={p.id} p={p} hoje={hoje} podeGerir={gerir} grande desde={f.ultimaReuniao} />)}
+          {ativos.map((p) => {
+            const fase = problemas.get(chaveDoPonto(p))?.estado.fase;
+            return <CartaoPonto key={p.id} p={p} hoje={hoje} podeGerir={gerir} grande desde={f.ultimaReuniao} emDecisao={fase === 'decidido' || fase === 'em_acao'} />;
+          })}
         </section>
 
         {proj && <QuadroProjetos projetos={proj.projetos} grande />}

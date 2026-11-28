@@ -103,8 +103,8 @@ export default async function Contratos({ searchParams }: { searchParams: Params
         <div className="cartao min-w-0 px-3 py-2" title={brl(resumo.valorTotal)}>
           <Rotulo>Valor contratado</Rotulo><div className="text-xl font-bold tabular-nums">{brlCurto(resumo.valorTotal)}</div><Rotulo>soma dos {resumo.quantidade} na tabela</Rotulo>
         </div>
-        <Botao ativo={filtros.prazo === '90' && filtros.situacao === SITUACAO_VIGENTE} aplicar={{ situacao: SITUACAO_VIGENTE, prazo: '90' }} desfazer={{ prazo: undefined }} titulo="Mostrar os vigentes que vencem em até 90 dias">
-          <Rotulo>Vencendo em 90 dias</Rotulo><div className={`text-xl font-bold ${venc90.vencimentos.length ? 'text-amber-700' : ''}`}>{venc90.vencimentos.length}</div><Rotulo>{venc90.vencimentos.length ? `${brlCurto(venc90.valorVencendo)} em jogo` : 'nenhum'}</Rotulo>
+        <Botao ativo={filtros.prazo === '90' && filtros.situacao === SITUACAO_VIGENTE} aplicar={{ situacao: SITUACAO_VIGENTE, prazo: '90' }} desfazer={{ prazo: undefined }} titulo="Mostrar os vigentes que vencem de hoje (dia 0) até o dia 90">
+          <Rotulo>Vencem de hoje a 90 dias</Rotulo><div className={`text-xl font-bold ${venc90.vencimentos.length ? 'text-amber-700' : ''}`}>{venc90.vencimentos.length}</div><Rotulo>{venc90.vencimentos.length ? `${brlCurto(venc90.valorVencendo)} em jogo` : 'nenhum'}</Rotulo>
         </Botao>
         <Botao ativo={!!maior && filtros.credor === maior.nome} aplicar={{ credor: maior?.nome }} desfazer={{ credor: undefined }} titulo={maior ? `Filtrar os contratos de ${maior.nome}` : 'Sem contratos'}>
           <Rotulo>Maior fornecedor</Rotulo><div className="text-sm font-semibold leading-tight truncate">{maior?.nome ?? '—'}</div><Rotulo>{maior ? `${brlCurto(maior.valor)} · ${pct(maior.valor, resumo.valorTotal)}` : ''}</Rotulo>
@@ -168,9 +168,9 @@ export default async function Contratos({ searchParams }: { searchParams: Params
               <th className="normal-case font-normal">
                 <select name="prazo" defaultValue={filtros.prazo} className="campo !text-xs w-full py-1 font-normal">
                   <option value="">Todos</option>
-                  <option value="30">Vencem em até 30 dias</option>
-                  <option value="60">Vencem em até 60 dias</option>
-                  <option value="90">Vencem em até 90 dias</option>
+                  <option value="30">Vencem de hoje a 30 dias</option>
+                  <option value="60">Vencem de hoje a 60 dias</option>
+                  <option value="90">Vencem de hoje a 90 dias</option>
                   <option value="vencido">Já vencidos</option>
                   <option value="semfim">Sem data de fim</option>
                 </select>

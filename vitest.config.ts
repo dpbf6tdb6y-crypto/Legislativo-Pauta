@@ -11,7 +11,7 @@ export default defineConfig({
     environment: 'node',
     globals: true,
     setupFiles: [],
-    exclude: ['**/node_modules/**', '**/.next/**', ...(comBanco ? [] : ['**/*.db.test.ts'])],
+    exclude: ['**/node_modules/**', '**/.next/**', 'backups/**', '.claude/**', ...(comBanco ? [] : ['**/*.db.test.ts'])],
     // o banco de teste é um só: arquivos em sequência
     fileParallelism: !comBanco,
     testTimeout: 120000,

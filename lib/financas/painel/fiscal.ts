@@ -295,16 +295,31 @@ export function caixaDoAno(ano: number, receita: bigint, pagoOrcamento: bigint, 
   };
 }
 
+/**
+ * Definição ÚNICA de "pagou mais do que arrecadou" em todo o Compliance:
+ * receita líquida arrecadada no ano × despesa paga no ano, Município inteiro, SEM restos a pagar.
+ * `diferenca` positiva = pagou mais do que arrecadou. null quando receita e despesa não são do mesmo ano.
+ */
+export function pagoContraReceita(exe: Execucao | null, rec: ResumoReceita | null) {
+  if (!exe || !rec || exe.ano !== rec.ano) return null;
+  const receita = rec.liquida.arrecadado, pago = exe.municipio.pago;
+  return { ano: exe.ano, receita, pago, diferenca: pago - receita };
+}
+
 // ---------------------------------------------------------------- confiança dos dados
 
 export interface ItemConfianca { nivel: Nivel; titulo: string; detalhe: string }
+
+/** Prazo de publicação do RGF: 30 dias após o fim do quadrimestre (LRF art. 55, §2º). */
+export const prazoRGF = (ano: number, q: number) => new Date(ano, 4 * q, 30);
+/** Prazo de publicação do RREO: 30 dias após o fim do bimestre (LRF art. 52). */
+export const prazoRREO = (ano: number, b: number) => new Date(ano, 2 * b, 30);
 
 /** Último quadrimestre cujo RGF já deveria estar publicado: 30 dias após o fim do quadrimestre (LRF art. 55, §2º). */
 export function rgfEsperado(hoje: Date): { ano: number; quadrimestre: number; prazo: Date } {
   for (let ano = hoje.getFullYear(); ; ano--) {
     for (let q = 3; q >= 1; q--) {
-      const fimQ = new Date(ano, 4 * q, 0); // último dia do mês 4q
-      const prazo = new Date(fimQ.getTime() + 30 * 86400000);
+      const prazo = prazoRGF(ano, q);
       if (prazo <= hoje) return { ano, quadrimestre: q, prazo };
     }
   }
@@ -496,7 +511,7 @@ export function dividaLRF(ind: IndicadorFiscalLido[]): DividaLRF | null {
 export function rreoEsperado(hoje: Date): { ano: number; bimestre: number; prazo: Date } {
   for (let ano = hoje.getFullYear(); ; ano--) {
     for (let b = 6; b >= 1; b--) {
-      const prazo = new Date(new Date(ano, 2 * b, 0).getTime() + 30 * 86400000);
+      const prazo = prazoRREO(ano, b);
       if (prazo <= hoje) return { ano, bimestre: b, prazo };
     }
   }

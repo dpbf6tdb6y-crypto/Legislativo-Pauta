@@ -7,3 +7,12 @@ export type Cargo = (typeof CARGOS)[number];
 /** Só aceita os cargos da lista; qualquer outro valor vira "sem cargo". */
 export const normalizaCargo = (valor: unknown): Cargo | null =>
   (CARGOS as readonly unknown[]).includes(valor) ? (valor as Cargo) : null;
+
+// O Compliance também tem perfis com o nome desses cargos (lib/financas/perfis.ts).
+const CARGO_DO_PERFIL: Record<string, Cargo> = {
+  prefeito: 'Prefeito', vice_prefeito: 'Vice-Prefeito', assessor_governanca: 'Assessor de Governança',
+};
+
+/** Fonte única do cargo nos dois módulos: vale o do cadastro; sem ele, o do perfil do Compliance. */
+export const cargoDe = (u: { cargo?: string | null; gestaoPerfil?: string | null }): Cargo | null =>
+  normalizaCargo(u.cargo) ?? CARGO_DO_PERFIL[u.gestaoPerfil ?? ''] ?? null;
