@@ -5,6 +5,7 @@ import { classificarApontamento } from '../acoes';
 import { acaoCriarPonto } from '../auditoria/acoes';
 import { orgaosExecutivo } from '@/lib/financas/auditoria/dados';
 import { sugerirOrgao } from '@/lib/financas/auditoria/regras';
+import { CODIGO_ENCAMINHADO } from '@/lib/compliance/faixas';
 import AbasAuditoriaInterna from '@/app/dashboard/fazenda/_componentes/AbasAuditoriaInterna';
 
 const ROT: Record<string, string> = { para_analise: 'para análise', procedente: 'procedente', improcedente: 'improcedente' };
@@ -45,7 +46,9 @@ export default async function Apontamentos({ searchParams }: { searchParams: { s
       <p className="text-xs text-slate-500">Apontamento não é conclusão de irregularidade: é um ponto para análise, gerado por regra aprovada. Quem classifica fica registrado.</p>
       {lista.length === 0 && <div className="cartao text-sm text-slate-500">Nenhum apontamento nesta situação. (Regras ainda não aprovadas não geram apontamentos.)</div>}
       {lista.map((a) => {
-        const r = regras.find((x) => x.codigo === a.regraCodigo);
+        const r = a.regraCodigo === CODIGO_ENCAMINHADO
+          ? { titulo: 'Encaminhado ao controlador pela tela Hoje', baseLegal: '' }
+          : regras.find((x) => x.codigo === a.regraCodigo);
         return (
           <div key={a.id} className="cartao text-sm">
             <div className="flex flex-wrap gap-2 items-center">
@@ -55,7 +58,7 @@ export default async function Apontamentos({ searchParams }: { searchParams: { s
               {a.entidade === 'contrato' && <Link className="text-xs text-emerald-700 hover:underline" href={`/dashboard/fazenda/contratos/${a.entidadeId}`}>abrir contrato</Link>}
             </div>
             <p className="mt-1">{a.resumo}</p>
-            <p className="text-xs text-slate-500">Base legal: {r?.baseLegal}</p>
+            {r?.baseLegal && <p className="text-xs text-slate-500">Base legal: {r.baseLegal}</p>}
             {a.analisadoPor && <p className="text-xs mt-1">Classificado como <b>{ROT[a.status]}</b> por {a.analisadoPor} em {a.analisadoEm?.toLocaleString('pt-BR')}{a.nota ? `: ${a.nota}` : ''}</p>}
             {podeClassificar && (
               <form action={classificarApontamento} className="flex flex-wrap gap-2 mt-2">

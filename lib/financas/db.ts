@@ -12,6 +12,7 @@ const MODELOS_FINANCEIROS = new Set([
   'Coleta', 'ArquivoBruto', 'DespesaOrgaoMes', 'DespesaNaturezaMes', 'DespesaFuncaoMes', 'ConferenciaOficial', 'Empenho', 'Liquidacao', 'Pagamento', 'RetencaoLeitura',
   'Retencao', 'RestoPagar', 'Contrato', 'LigacaoContratoEmpenho', 'ReceitaContaMes',
   'RegistroAcesso', 'Chave', 'ChaveHistorico', 'FolhaMes', 'FolhaLinha', 'IndicadorFiscal', 'Regra', 'Apontamento',
+  'ParametroCompliance', 'PrazoTribunal', 'ComprovacaoCaixa',
   'ResponsavelSecretaria', 'PontoAuditoria', 'EventoAuditoria', 'ReuniaoSecretaria',
   'DocumentoAssinatura', 'EventoDocumento', 'AnexoDocumento', 'RelatorioAuditoria',
   'Projeto', 'ProjetoSecretaria', 'EtapaProjeto', 'EventoProjeto', 'VinculoProjeto', 'RiscoProjeto', 'IndicadorProjeto', 'LeituraIndicador',

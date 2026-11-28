@@ -79,8 +79,12 @@ export default function BlocoCaixaLOA({ cobertura: c, caixa, rreo, divida }: {
               <tr className="font-semibold"><td>Total que saiu</td><td className="n">{brlCurto(caixa.saidas)}</td></tr>
             </tbody>
           </table>
-          <p className={`text-2xl font-bold mt-2 ${caixa.diferenca > Z ? 'text-amber-800' : 'text-emerald-800'}`}>
-            {caixa.diferenca > Z ? `saiu ${brlCurto(caixa.diferenca)} a mais do que entrou` : `sobrou ${brlCurto(-caixa.diferenca)}`}
+          {/* número principal: a definição única do Compliance, sem restos a pagar */}
+          <p className={`text-2xl font-bold mt-2 ${caixa.diferencaSemRP > Z ? 'text-amber-800' : 'text-emerald-800'}`}>
+            {caixa.diferencaSemRP > Z ? `pagou ${brlCurto(caixa.diferencaSemRP)} a mais do que arrecadou` : `arrecadou ${brlCurto(-caixa.diferencaSemRP)} a mais do que pagou`}
+          </p>
+          <p className="text-xs text-slate-600">
+            Despesa paga do orçamento do ano, sem restos a pagar. Contando também os restos a pagar: {caixa.diferenca > Z ? `saiu ${brlCurto(caixa.diferenca)} a mais do que entrou` : `sobrou ${brlCurto(-caixa.diferenca)}`}.
           </p>
           {caixa.diferenca > Z && (
             <div className="mt-2 text-sm space-y-2">

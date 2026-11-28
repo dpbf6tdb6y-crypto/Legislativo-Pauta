@@ -2,6 +2,8 @@
 // Função pura (sem banco) para poder ser testada. Dinheiro em CENTAVOS (bigint).
 
 export const SITUACAO_VIGENTE = 'Contrato Vigente';
+/** Definição única de "vigente" no Compliance: a situação do portal começa com "Contrato Vigente". */
+export const ehVigente = (situacao: string) => situacao.startsWith(SITUACAO_VIGENTE);
 
 export interface ContratoResumivel {
   id: number; numero: string; ano: number; situacao: string; objeto: string;
@@ -27,6 +29,15 @@ export function diasAte(fim: Date, hoje: Date): number {
   return Math.round((f - h) / 86400000);
 }
 
+/** Definição única de "vencendo": vigente com fim de `de` a `ate` dias de calendário, contados de hoje (as duas pontas entram). */
+export function vigentesVencendo<T extends { situacao: string; fim: Date | null }>(lista: T[], hoje: Date, ate: number, de = 0): T[] {
+  return lista.filter((c) => {
+    if (!ehVigente(c.situacao) || !c.fim) return false;
+    const d = diasAte(c.fim, hoje);
+    return d >= de && d <= ate;
+  });
+}
+
 export function resumoContratos(lista: ContratoResumivel[], hoje: Date, janelaDias = 90, nFornecedores = 8): ResumoContratos {
   const z = BigInt(0);
   const vencimentos: Vencimento[] = [];
@@ -37,7 +48,7 @@ export function resumoContratos(lista: ContratoResumivel[], hoje: Date, janelaDi
     const f = porForn.get(c.fornecedorNome) ?? { nome: c.fornecedorNome, valor: z, contratos: 0 };
     f.valor += c.valorAtual; f.contratos++;
     porForn.set(c.fornecedorNome, f);
-    if (c.situacao !== SITUACAO_VIGENTE) continue;
+    if (!ehVigente(c.situacao)) continue;
     vigentes++;
     if (!c.fim) continue;
     const dias = diasAte(c.fim, hoje);
@@ -88,7 +99,7 @@ export type Tom = 'vermelho' | 'ambar' | 'cinza' | 'verde';
 export function prazoContrato(fim: Date | null, situacao: string, hoje: Date): { dias: number | null; texto: string; tom: Tom } {
   if (!fim) return { dias: null, texto: 'sem data de fim', tom: 'cinza' };
   const dias = diasAte(fim, hoje);
-  const vigente = situacao === SITUACAO_VIGENTE;
+  const vigente = ehVigente(situacao);
   if (dias < 0) {
     const n = -dias;
     return { dias, texto: `vencido há ${n} ${n === 1 ? 'dia' : 'dias'}`, tom: vigente ? 'vermelho' : 'cinza' };
@@ -119,7 +130,7 @@ export function filtrarContratos(linhas: LinhaContrato[], f: FiltrosContrato, ho
   const objeto = norm(f.objeto ?? '');
   const minimo = f.valorMin && f.valorMin.trim() ? BigInt(Math.round(Number(f.valorMin.replace(/\./g, '').replace(',', '.')) * 100) || 0) : null;
   return linhas.filter((c) => {
-    if (f.situacao && c.situacao !== f.situacao) return false;
+    if (f.situacao && !(f.situacao === SITUACAO_VIGENTE ? ehVigente(c.situacao) : c.situacao === f.situacao)) return false;
     if (contrato) {
       if (num ? !(Number(c.numero) === Number(num[1]) && c.ano === Number(num[2])) : !`${c.numero}/${c.ano}`.includes(contrato)) return false;
     }

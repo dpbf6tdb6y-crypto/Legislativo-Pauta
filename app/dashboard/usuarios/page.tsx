@@ -32,7 +32,7 @@ type Usuario = {
 
 // Gestão $$$: perfil nos módulos financeiros (só o Master define)
 const PERFIS_GESTAO_ROTULO: [string, string][] = [
-  ["", "Sem acesso aos módulos"], ["prefeito", "Prefeito"], ["controlador", "Controlador"], ["financeiro", "Financeiro"],
+  ["", "Sem acesso aos módulos"], ["prefeito", "Prefeito"], ["vice_prefeito", "Vice-Prefeito"], ["assessor_governanca", "Assessor de Governança"], ["controlador", "Controlador"], ["financeiro", "Financeiro"],
   ["rh", "Recursos Humanos"], ["juridico", "Jurídico"], ["auditor", "Auditor"], ["administrador", "Administrador"], ["secretaria", "Secretaria (uma só)"],
 ];
 

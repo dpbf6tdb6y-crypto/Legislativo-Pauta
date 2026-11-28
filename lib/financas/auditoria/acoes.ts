@@ -27,20 +27,22 @@ async function pontoDa(db: DbPrefeitura, id: number) {
 
 export async function criarPonto(db: DbPrefeitura, por: string, d: {
   orgaoCod: string; titulo: string; descricao?: string; baseLegal?: string; prazo?: Date | null;
-  origem?: 'manual' | 'apontamento' | 'sugestao'; origemRef?: string;
+  origem?: 'manual' | 'apontamento' | 'sugestao'; origemRef?: string; perfil?: string;
 }) {
   const o = await orgaoValido(db, d.orgaoCod);
   const titulo = curto(d.titulo, 200);
   if (!titulo) throw new Error('Informe o que está sendo cobrado');
   const origemRef = curto(d.origemRef, 120);
   if (origemRef) {
-    const ja = await db.pontoAuditoria.findFirst({ where: { origemRef, orgaoCod: d.orgaoCod } });
+    // ponto cancelado (ex.: "Desfazer") não impede cobrar de novo; nos riscos da tela Hoje, o já resolvido também não
+    const livres = origemRef.startsWith('hoje:') ? ['cancelado', 'resolvido'] : ['cancelado'];
+    const ja = await db.pontoAuditoria.findFirst({ where: { origemRef, orgaoCod: d.orgaoCod, status: { notIn: livres } } });
     if (ja) return ja;
   }
   const p = await db.pontoAuditoria.create({
     data: {
       prefeituraId: '', orgaoCod: o.orgaoCod, orgaoNome: o.orgaoNome, titulo, descricao: curto(d.descricao, 3000),
-      baseLegal: curto(d.baseLegal, 300), origem: d.origem ?? 'manual', origemRef, prazo: d.prazo ?? null, criadoPor: por,
+      baseLegal: curto(d.baseLegal, 300), origem: d.origem ?? 'manual', origemRef, prazo: d.prazo ?? null, criadoPor: por, criadoPorPerfil: d.perfil ?? '',
     },
   });
   await db.eventoAuditoria.create({

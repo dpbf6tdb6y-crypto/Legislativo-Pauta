@@ -21,7 +21,7 @@ export default function MenuCompliance({ grupos }: { grupos: GrupoMenu[] }) {
             return (
               <li key={g.rotulo}>
                 <Link href={g.itens[0].href} aria-current={ativo ? 'page' : undefined}
-                  className={`inline-block text-[13.5px] px-3.5 py-1.5 rounded-full ${ativo ? 'bg-[#E10C8C] text-white font-semibold' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'}`}>
+                  className={`inline-flex min-h-11 items-center text-[13.5px] px-3.5 py-1.5 rounded-full ${ativo ? 'bg-[#E10C8C] text-white font-semibold' : 'text-slate-500 hover:bg-slate-100 hover:text-slate-700'}`}>
                   {g.rotulo}
                 </Link>
               </li>
@@ -36,7 +36,7 @@ export default function MenuCompliance({ grupos }: { grupos: GrupoMenu[] }) {
             return (
               <li key={i.href}>
                 <Link href={i.href} aria-current={ativo ? 'page' : undefined}
-                  className={`inline-block text-[13px] py-2.5 border-b-2 ${ativo ? 'border-[#1F6FEB] text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
+                  className={`inline-flex min-h-11 items-center text-[13px] py-2.5 border-b-2 ${ativo ? 'border-[#1F6FEB] text-slate-900 font-semibold' : 'border-transparent text-slate-500 hover:text-slate-800'}`}>
                   {i.rotulo}
                 </Link>
               </li>

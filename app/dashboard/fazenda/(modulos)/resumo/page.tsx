@@ -2,10 +2,12 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { exigir } from '@/lib/financas/auth';
 import { brl, brlCurto, pctBp } from '@/lib/financas/dinheiro';
-import { pode } from '@/lib/financas/perfis';
+import { pode, veTecnico } from '@/lib/financas/perfis';
+import { getParametros } from '@/lib/compliance/hoje';
+import { confiancaSemTermosTecnicos } from '@/lib/compliance/calculos';
 import type { ResultadoConciliacao } from '@/lib/financas/coleta/conciliacao';
 import { carregarDivida, carregarExecucao, carregarPessoal, carregarReceita, carregarRPPagos, carregarRREO } from '@/lib/financas/painel/carregar';
-import { caixaDoAno, coberturaCreditos, confiancaDados, confiancaRREO, equilibrioLOA, LRF_O_QUE_A_LEI_PREVE, nivelDoLRF, seloGeral, type Frase, type Nivel } from '@/lib/financas/painel/fiscal';
+import { coberturaCreditos, pagoContraReceita, confiancaDados, confiancaRREO, equilibrioLOA, LRF_O_QUE_A_LEI_PREVE, nivelDoLRF, seloGeral, type Frase, type Nivel } from '@/lib/financas/painel/fiscal';
 import { COR_NIVEL } from '@/app/dashboard/fazenda/_componentes/Medidor';
 import BlocoRREO from '@/app/dashboard/fazenda/_componentes/BlocoRREO';
 import MedidoresLimites from '@/app/dashboard/fazenda/_componentes/MedidoresLimites';
@@ -54,6 +56,9 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
   });
   if (verFiscal) confianca.splice(confianca.findIndex((c) => /RGF/.test(c.titulo)) + 1, 0, confiancaRREO(hoje, rreo ? { ano: rreo.ano, bimestre: rreo.bimestre } : null));
 
+  const tecnico = veTecnico(s.perfil);
+  const itensConfianca = tecnico ? confianca : confiancaSemTermosTecnicos(confianca);
+
   // ---- frases do selo: só o que tem base na lei ou nos fatos; o resto aparece nos cartões, sem cor de alerta
   const frases: Frase[] = [];
   if (pes) {
@@ -76,10 +81,11 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
     // caixa do ano: o "pago" do portal não inclui restos a pagar de anos anteriores; quem paga restos gasta caixa do ano
     const rpPagos = await carregarRPPagos(db, exe.ano);
     const saldoAnt = rreo && rreo.ano === exe.ano ? rreo.saldoExerciciosAnteriores : null;
-    const caixa = caixaDoAno(exe.ano, rec.liquida.arrecadado, exe.municipio.pago, rpPagos, saldoAnt);
-    frases.push(caixa.diferenca > BigInt(0)
-      ? { nivel: 'observacao', href: '/dashboard/fazenda/orcamento#caixa', texto: `Em ${exe.ano} saiu ${brlCurto(caixa.diferenca)} a mais do que entrou (receita líquida × despesa paga no ano, com ${brlCurto(caixa.rpPagos)} de restos a pagar de anos anteriores). Isso só é regular se houver caixa de anos anteriores para cobrir${saldoAnt ? ` (o RREO do ${rreo!.bimestre}º bimestre informa ${brlCurto(saldoAnt)} de saldos de anos anteriores usados)` : ''}: confirme o saldo em caixa e os recursos vinculados com a contabilidade.` }
-      : { nivel: 'ok', href: '/dashboard/fazenda/orcamento#caixa', texto: `A receita arrecadada em ${exe.ano} cobre tudo o que saiu no ano, restos a pagar incluídos (sobra ${brlCurto(-caixa.diferenca)}).` });
+    const pr = pagoContraReceita(exe, rec)!;
+    const tambemRP = rpPagos > BigInt(0) ? ` Além disso, ${brlCurto(rpPagos)} de restos a pagar de anos anteriores foram pagos no ano (fora desta conta).` : '';
+    frases.push(pr.diferenca > BigInt(0)
+      ? { nivel: 'observacao', href: '/dashboard/fazenda/orcamento#caixa', texto: `Em ${exe.ano} o Município pagou ${brlCurto(pr.diferenca)} a mais do que arrecadou (receita líquida × despesa paga no ano, sem restos a pagar).${tambemRP} Isso só é regular se houver caixa de anos anteriores para cobrir${saldoAnt ? ` (o RREO do ${rreo!.bimestre}º bimestre informa ${brlCurto(saldoAnt)} de saldos de anos anteriores usados)` : ''}: confirme o saldo em caixa e os recursos vinculados com a contabilidade.` }
+      : { nivel: 'ok', href: '/dashboard/fazenda/orcamento#caixa', texto: `A receita líquida arrecadada em ${exe.ano} cobre a despesa paga no ano (sobra ${brlCurto(-pr.diferenca)}).${tambemRP}` });
     // LOA: a despesa autorizada subiu mais do que a receita prevista; de onde vem a cobertura
     const eq = equilibrioLOA(rec, exe.municipio);
     const cob = eq ? coberturaCreditos(exe.ano, eq, saldoAnt) : null;
@@ -91,9 +97,9 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
   if (selos?.divergencias.length) {
     const principais = selos.divergencias.filter((d) => ['receita', 'empenhado', 'liquidado', 'pago'].includes(d.item));
     const lista = (principais.length ? principais : selos.divergencias).map((d) => `${d.rotulo.toLowerCase()} (${brl(d.diferenca < BigInt(0) ? -d.diferenca : d.diferenca)})`).join('; ');
-    frases.push({ nivel: 'observacao', href: '/dashboard/fazenda/coleta', texto: `Diferença entre o portal e o RREO homologado do ${selos.ultimoBimestre}º bimestre: ${lista}. Confirme com a Contabilidade.` });
+    frases.push({ nivel: 'observacao', href: tecnico ? '/dashboard/fazenda/coleta' : '/dashboard/fazenda/orcamento', texto: `Diferença entre o portal e o RREO homologado do ${selos.ultimoBimestre}º bimestre: ${lista}. Confirme com a Contabilidade.` });
   }
-  const problemasDados = confianca.filter((c) => c.nivel !== 'ok');
+  const problemasDados = itensConfianca.filter((c) => c.nivel !== 'ok');
   if (problemasDados.length)
     frases.push({ nivel: 'observacao', href: '#dados', texto: `Sobre a atualização dos dados: ${problemasDados.map((c) => (/^[A-Z][a-zà-ú]/.test(c.titulo) ? c.titulo.charAt(0).toLowerCase() + c.titulo.slice(1) : c.titulo)).join('; ')}.` });
   const aud = pode(s.perfil, 'auditoria')
@@ -122,7 +128,11 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
   const folha = ultimaFolha
     ? resumirFolha(await db.folhaLinha.findMany({ where: { anoMes: ultimaFolha.anoMes }, select: { matricula: true, lotacao: true, tipoVinculo: true, vencimentos: true, bruto: true, liquido: true } }))
     : null;
-  const saldo = painel ? painel.acumulado.receita - painel.acumulado.pago : BigInt(0);
+  // ano até o último mês coletado: vale a definição única; mês anterior escolhido no seletor: acumulado do período
+  const unico = painel && painel.ate === painel.mesesDisponiveis.at(-1) ? pagoContraReceita(exe, rec) : null;
+  const recPer = unico?.receita ?? painel?.acumulado.receita ?? BigInt(0);
+  const pagoPer = unico?.pago ?? painel?.acumulado.pago ?? BigInt(0);
+  const saldo = recPer - pagoPer;
   const pctCamara = painel?.camara.teto ? (Number(painel.camara.empenhado) / Number(painel.camara.teto)) * 100 : null;
   const rpTotal = painel?.rreo?.rp ? { pagos: painel.rreo.rp.processados.pagos + painel.rreo.rp.naoProcessados.pagos, saldo: painel.rreo.rp.processados.saldo + painel.rreo.rp.naoProcessados.saldo } : null;
   const totalFuncoes = painel ? painel.funcoes.reduce((t, f) => t + f.valor, BigInt(0)) : BigInt(0);
@@ -164,10 +174,10 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
             <h2 className="text-lg font-semibold mr-auto">Exercício de {painel.ano} · janeiro a {MES_LONGO[painel.ate]}</h2>
             <SeletorMes meses={painel.mesesDisponiveis} atual={painel.ate} ano={painel.ano} />
           </div>
-          <MedidoresLimites pes={pes} rreo={rreo} camaraPct={pctCamara} camaraAte={painel.ate} camaraAno={painel.ano} />
+          <MedidoresLimites pes={pes} rreo={rreo} camaraPct={pctCamara} camaraAte={painel.ate} camaraAno={painel.ano} camaraProjecaoPct={painel.camara.teto && painel.camara.dotAtual > BigInt(0) ? (Number(painel.camara.dotAtual) / Number(painel.camara.teto)) * 100 : null} parametros={(await getParametros(db)).parametros} />
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-            <Numero titulo="Receita × despesa paga" valor={textoSaldo(saldo)} tom={saldo < BigInt(0) ? 'alerta' : 'bom'} href="/dashboard/fazenda/limites" detalhe={`Receita ${brlCurto(painel.acumulado.receita)} · pago ${brlCurto(painel.acumulado.pago)}`} />
-            <Numero titulo="Contratos vencendo em 30 dias" valor={String(painel.contratos.em30)} tom={painel.contratos.em30 ? 'alerta' : 'bom'} href="/dashboard/fazenda/contratos" detalhe={`${brlCurto(painel.contratos.valor30)} · ${painel.contratos.em90} em até 90 dias`} />
+            <Numero titulo="Receita × despesa paga" valor={textoSaldo(saldo)} tom={saldo < BigInt(0) ? 'alerta' : 'bom'} href="/dashboard/fazenda/limites" detalhe={`Receita ${brlCurto(recPer)} · pago ${brlCurto(pagoPer)} · sem restos a pagar`} />
+            <Numero titulo="Contratos vencendo em 30 dias" valor={String(painel.contratos.em30)} tom={painel.contratos.em30 ? 'alerta' : 'bom'} href="/dashboard/fazenda/contratos" detalhe={`${brlCurto(painel.contratos.valor30)} · ${painel.contratos.em90} vencem de hoje a 90 dias`} />
             <Numero titulo="Repasse à Câmara" valor={pctCamara === null ? '—' : `${pctCamara.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`} href="/dashboard/fazenda/limites" detalhe={pctCamara === null ? `aguardando a receita de ${painel.camara.anoBase}` : 'do teto do art. 29-A (estimativa)'} />
             <Numero titulo="Caixa disponível" valor={painel.rreo?.caixaLiquida != null ? brlCurto(painel.rreo.caixaLiquida) : '—'} selo={painel.rreo?.caixaLiquida != null ? <SeloDado selo={SELO_OFICIAL} /> : undefined} detalhe={painel.rreo ? `em ${painel.rreo.posicao}` : 'aguardando RREO'} />
             <Numero titulo="Saldos de anos anteriores usados" valor={painel.rreo?.saldoAnteriores != null ? brlCurto(painel.rreo.saldoAnteriores) : '—'} selo={painel.rreo?.saldoAnteriores != null ? <SeloDado selo={SELO_OFICIAL} /> : undefined} detalhe="para abrir créditos no ano" />
@@ -297,7 +307,7 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
         <section id="dados" className="cartao md:col-span-2">
           <h2 className="font-semibold mb-2">Confiança dos dados</h2>
           <ul className="space-y-1.5">
-            {confianca.map((c, i) => (
+            {itensConfianca.map((c, i) => (
               <li key={i} className="flex gap-2 text-sm"><Bola n={c.nivel} /><span><b>{c.titulo}.</b> <span className="text-slate-600">{c.detalhe}</span></span></li>
             ))}
           </ul>
@@ -320,7 +330,7 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
       </div>
 
       {/* ---------- detalhes técnicos (para o controlador) ---------- */}
-      <details className="cartao">
+      {tecnico && <details className="cartao">
         <summary className="cursor-pointer font-semibold">Detalhes técnicos da coleta</summary>
         <div className="mt-3 space-y-4">
           <div>
@@ -367,7 +377,7 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
             </table>
           </div>
         </div>
-      </details>
+      </details>}
     </div>
   );
 }

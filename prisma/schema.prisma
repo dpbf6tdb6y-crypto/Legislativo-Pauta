@@ -875,6 +875,46 @@ model ResponsavelSecretaria {
   @@map("fin_responsavel_secretaria")
 }
 
+// ---------- Compliance: tela "Hoje" ----------
+model ParametroCompliance {
+  prefeituraId String
+  chave        String
+  valor        String
+  alteradoPor  String
+  alteradoEm   DateTime @default(now())
+
+  @@id([prefeituraId, chave])
+  @@map("fin_parametro")
+}
+
+// prazos do Tribunal de Contas: cadastrados pelo controlador, nunca fixos no código
+model PrazoTribunal {
+  id           Int      @id @default(autoincrement())
+  prefeituraId String
+  data         DateTime
+  titulo       String
+  detalhe      String   @default("")
+  baseLegal    String   @default("")
+  criadoPor    String
+  criadoEm     DateTime @default(now())
+
+  @@index([prefeituraId, data])
+  @@map("fin_prazo_tribunal")
+}
+
+// o controlador atesta que há caixa por fonte cobrindo o "pagou mais do que arrecadou"; vale só para os números da assinatura
+model ComprovacaoCaixa {
+  id            Int      @id @default(autoincrement())
+  prefeituraId  String
+  assinatura    String
+  justificativa String
+  por           String
+  quando        DateTime @default(now())
+
+  @@index([prefeituraId, assinatura])
+  @@map("fin_comprovacao_caixa")
+}
+
 model PontoAuditoria {
   id           Int       @id @default(autoincrement())
   prefeituraId String
@@ -888,6 +928,7 @@ model PontoAuditoria {
   prazo        DateTime?
   status       String    @default("aberto") // aberto | respondido | resolvido | cancelado
   criadoPor    String
+  criadoPorPerfil String @default("") // perfil do Compliance de quem abriu (a tela Hoje lista as do Prefeito, Vice e Assessor)
   criadoEm     DateTime  @default(now())
   atualizadoEm DateTime  @default(now())
 

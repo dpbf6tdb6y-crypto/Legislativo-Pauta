@@ -64,11 +64,17 @@ describe('contas do painel', () => {
 describe('menu do Compliance', () => {
   const rotulos = (p: string) => gruposDoPerfil(p).map((g) => g.rotulo);
   it('as áreas e a Administração', () => {
-    expect(GRUPOS.map((g) => g.rotulo)).toEqual(['Painel', 'Finanças', 'Contratos', 'Pessoal', 'Documentos', 'Projetos', 'Auditoria', 'Administração']);
+    expect(GRUPOS.map((g) => g.rotulo)).toEqual(['Hoje', 'Painel', 'Finanças', 'Contratos', 'Pessoal', 'Documentos', 'Projetos', 'Auditoria', 'Administração']);
     expect(GRUPOS.find((g) => g.rotulo === 'Auditoria')!.itens.slice(0, 3).map((i) => i.rotulo)).toEqual(['Auditoria interna', 'Auditoria por secretaria', 'Relatório de auditoria']);
   });
   it('cada perfil vê só o que pode abrir', () => {
-    expect(rotulos('prefeito')).toEqual(['Painel', 'Finanças', 'Contratos', 'Pessoal', 'Documentos', 'Projetos', 'Auditoria', 'Administração']);
+    for (const p of ['prefeito', 'vice_prefeito', 'assessor_governanca'])
+      expect(rotulos(p)).toEqual(['Hoje', 'Contas e limites', 'Contratos', 'Cobranças', 'Para assinar']);
+    expect(rotulos('controlador')).toEqual(['Hoje', 'Painel', 'Finanças', 'Contratos', 'Pessoal', 'Documentos', 'Projetos', 'Auditoria', 'Administração']);
+    // situação da coleta (mensagens técnicas): só o administrador
+    const hrefs = (p: string) => gruposDoPerfil(p).flatMap((g) => g.itens.map((i) => i.href));
+    expect(hrefs('administrador')).toContain('/dashboard/fazenda/coleta');
+    for (const p of ['prefeito', 'controlador', 'auditor']) expect(hrefs(p)).not.toContain('/dashboard/fazenda/coleta');
     expect(rotulos('financeiro')).not.toContain('Pessoal');
     expect(rotulos('secretaria')).toEqual(['Documentos', 'Projetos', 'Auditoria']);
     expect(rotulos('rh')).not.toContain('Projetos');
@@ -77,7 +83,8 @@ describe('menu do Compliance', () => {
     expect(rotulos('rh')).not.toContain('Finanças');
   });
   it('tela inicial', () => {
-    expect(telaInicial('prefeito')).toBe('/dashboard/fazenda/resumo');
+    expect(telaInicial('prefeito')).toBe('/dashboard/fazenda/hoje');
+    expect(telaInicial('juridico')).toBe('/dashboard/fazenda/resumo');
     expect(telaInicial('secretaria')).toBe('/dashboard/fazenda/documentos');
   });
 });

@@ -42,9 +42,18 @@ describe("GET /api/fazenda/coleta", () => {
     expect(situacao).not.toHaveBeenCalled()
   })
 
-  it("com o menu liberado: 200, sem cache", async () => {
+  it("com o menu liberado, mas sem ser administrador do Compliance: 403", async () => {
     sessao.mockResolvedValue({ user: { id: "u1" } })
-    achaUsuario.mockResolvedValue(usuario())
+    for (const u of [usuario(), usuario({ gestaoPerfil: "prefeito" }), usuario({ perfil: "master", gestaoPerfil: "prefeito" })]) {
+      achaUsuario.mockResolvedValue(u)
+      expect((await GET()).status).toBe(403)
+    }
+    expect(situacao).not.toHaveBeenCalled()
+  })
+
+  it("administrador: 200, sem cache", async () => {
+    sessao.mockResolvedValue({ user: { id: "u1" } })
+    achaUsuario.mockResolvedValue(usuario({ gestaoPerfil: "administrador" }))
     const r = await GET()
     expect(r.status).toBe(200)
     expect(r.headers.get("Cache-Control")).toBe("private, no-store")

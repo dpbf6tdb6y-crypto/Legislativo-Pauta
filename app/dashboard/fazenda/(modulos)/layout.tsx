@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { sessaoAtual } from '@/lib/financas/auth';
 import { dbDa } from '@/lib/financas/db';
-import { PERFIS } from '@/lib/financas/perfis';
+import { PERFIS, veTecnico } from '@/lib/financas/perfis';
+import ForaDaHoje from '@/app/dashboard/fazenda/_componentes/ForaDaHoje';
 import { gruposDoPerfil } from '@/lib/financas/menu';
 import { dataCurta, frescorFontes, idadeDias, STATUS_TERMINADA } from '@/lib/financas/coleta/frescor';
 import MenuCompliance from '@/app/dashboard/fazenda/_componentes/MenuCompliance';
@@ -31,12 +32,17 @@ export default async function LayoutModulos({ children }: { children: ReactNode 
   return (
     <div className="max-w-[1800px] mx-auto">
       <div className="bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden print:hidden">
-        <div className={`text-xs px-4 py-1.5 ${cor}`}>
-          <span className="float-right opacity-80 ml-3">{s.nome} · {PERFIS[s.perfil]?.nome}</span>
-          {desp
-            ? <>Despesa e receita baixadas em <b>{dataCurta(desp)}</b>{velha && <b> · dados do portal desatualizados</b>}{resumoFontes && <> · {resumoFontes}</>}{ultima && <> · última coleta: <b>{ultima.status === 'ok' ? 'ok' : ultima.status === 'divergencia' ? 'com divergência na conferência' : 'falhou'}</b></>}</>
-            : <>Ainda não há dados do portal coletados.</>}
-        </div>
+        {/* detalhes da coleta só para o administrador; os demais veem a data. Na tela Hoje, o cabeçalho próprio substitui a faixa. */}
+        <ForaDaHoje>
+          <div className={`text-xs px-4 py-1.5 ${veTecnico(s.perfil) ? cor : 'bg-slate-50 text-slate-700'}`}>
+            <span className="float-right opacity-80 ml-3">{s.nome} · {PERFIS[s.perfil]?.nome}</span>
+            {!desp
+              ? <>Ainda não há dados do portal.</>
+              : veTecnico(s.perfil)
+                ? <>Despesa e receita baixadas em <b>{dataCurta(desp)}</b>{velha && <b> · dados do portal desatualizados</b>}{resumoFontes && <> · {resumoFontes}</>}{ultima && <> · última coleta: <b>{ultima.status === 'ok' ? 'ok' : ultima.status === 'divergencia' ? 'com divergência na conferência' : 'falhou'}</b></>}</>
+                : <>Dados do portal de <b>{dataCurta(desp)}</b>{(velha || ultima?.status !== 'ok') && <> · veja o selo de confiança na tela Hoje</>}</>}
+          </div>
+        </ForaDaHoje>
         <MenuCompliance grupos={gruposDoPerfil(s.perfil, s.master)} />
       </div>
       {children}

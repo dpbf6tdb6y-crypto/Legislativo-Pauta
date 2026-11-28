@@ -4,7 +4,7 @@
 import { dbDa, type DbPrefeitura } from '@/lib/financas/db';
 import { brl, pctBp } from '@/lib/financas/dinheiro';
 import { carregarExecucao, carregarReceita, carregarRREO } from '@/lib/financas/painel/carregar';
-import { coberturaCreditos, dividaLRF, equilibrioLOA, resumoRREO, tempoDecorridoBp } from '@/lib/financas/painel/fiscal';
+import { coberturaCreditos, pagoContraReceita, prazoRREO, dividaLRF, equilibrioLOA, resumoRREO, tempoDecorridoBp } from '@/lib/financas/painel/fiscal';
 
 export interface Achado {
   chaveUnica: string;
@@ -244,8 +244,9 @@ export const REGRAS: DefRegra[] = [
       if (p.toleranciaPct === null || p.toleranciaPct === undefined) return [];
       const hoje = new Date();
       const [e, r] = [await carregarExecucao(db, hoje), await carregarReceita(db, hoje)];
-      if (!e || !r || r.ano !== e.ano) return [];
-      const rec = r.liquida.arrecadado, pago = e.municipio.pago;
+      const pr = pagoContraReceita(e, r);
+      if (!e || !pr) return [];
+      const rec = pr.receita, pago = pr.pago;
       const limite = rec + (rec * BigInt(Math.round(Number(p.toleranciaPct) * 100))) / BigInt(10000);
       if (pago <= limite) return [];
       return [{
@@ -370,12 +371,12 @@ export const REGRAS: DefRegra[] = [
       // o bimestre que deveria estar publicado: o último cujo prazo (fim do bimestre + 30 dias) já passou
       let ano = hoje.getFullYear(), b = 0;
       for (let x = 6; x >= 1; x--) {
-        const prazo = new Date(ano, 2 * x, 30);
+        const prazo = prazoRREO(ano, x);
         if (hoje > prazo) { b = x; break; }
       }
       if (!b) { ano -= 1; b = 6; }
       if (r && (r.ano > ano || (r.ano === ano && r.periodo >= b))) return [];
-      const prazo = new Date(ano, 2 * b, 30);
+      const prazo = prazoRREO(ano, b);
       return [{
         chaveUnica: `P1:${ano}:${b}`, entidade: 'indicador', entidadeId: `${ano}-B${b}`,
         resumo: `RREO do ${b}º bimestre de ${ano} não consta no SICONFI (prazo ${fmtData(prazo)}). Último publicado: ${r ? `${r.periodo}º bimestre/${r.ano}` : 'nenhum'}`,
