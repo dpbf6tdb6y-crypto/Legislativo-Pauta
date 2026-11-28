@@ -2157,7 +2157,7 @@ function ligarCadastros(raiz) {
 
 /* ---------- Configurações ---------- */
 const PERFIS = [
-  ['Prefeito', 'Todas', 'Consulta', 'Não', 'Sim'], ['Vice-Prefeito', 'Todas', 'Consulta', 'Não', 'Sim'], ['Gabinete', 'Todas', 'Registra encaminhamentos', 'Não', 'Sim'],
+  ['Prefeito', 'Todas', 'Consulta', 'Não', 'Sim'], ['Vice-Prefeita', 'Todas', 'Consulta', 'Não', 'Sim'], ['Gabinete', 'Todas', 'Registra encaminhamentos', 'Não', 'Sim'],
   ['Secretários Municipais', 'Própria Secretaria', 'Valida atualizações', 'Não', 'Sim'], ['Gestores de Projetos', 'Projetos designados', 'Atualiza execução e documentos', 'Não', 'Não'],
   ['Equipe de Planejamento', 'Todas', 'Cadastra e define linha de base', 'Sim', 'Sim'], ['Controle Interno', 'Todas', 'Consulta e aponta pendências', 'Não', 'Sim']
 ];
@@ -2823,7 +2823,7 @@ const menuDoUsuario = () => menuCurto() ? MENU_GABINETE : MENU_COMPLETO;
 function blocoUsuario() {
   if (!USUARIO.nome) return `<div class="hidden xl:block text-right leading-tight"><div class="text-[13px] font-semibold">Gabinete do Prefeito</div><div class="text-[12px] text-ink-3">Dados de ${fData(HOJE)}</div></div>`;
   return `<div class="flex items-center gap-2 min-w-0"><span aria-hidden="true" class="grid place-items-center w-9 h-9 flex-none rounded-full bg-navy-800 text-white text-[12.5px] font-bold">${esc(iniciais(USUARIO.nome.trim()))}</span>
-    <span class="sr-only md:not-sr-only md:block leading-tight min-w-0 max-w-[220px]"><span class="block text-[13px] font-semibold truncate">${esc(USUARIO.nome)}</span>${USUARIO.cargo ? `<span class="block text-[12px] text-ink-3 truncate">${esc(USUARIO.cargo)}</span>` : ''}</span></div>`;
+    <span class="sr-only md:not-sr-only md:block leading-tight min-w-0 max-w-[220px]"><span class="block text-[13px] font-semibold truncate">${esc(USUARIO.nome)}</span>${USUARIO.cargo ? `<span class="block text-[12px] text-ink-3 truncate">${esc(USUARIO.cargo === 'Vice-Prefeito' ? 'Vice-Prefeita' : USUARIO.cargo)}</span>` : ''}</span></div>`;
 }
 
 function montarEstrutura() {

@@ -5,7 +5,7 @@ import PasswordInput from "../../components/PasswordInput";
 import { useToast } from "@/contexts/toast";
 import { PERMISSOES } from "@/lib/permissoes";
 import { MENUS, acessoDoMenu } from "@/lib/acessos";
-import { CARGOS } from "@/lib/cargos";
+import { CARGOS, rotuloCargo } from "@/lib/cargos";
 
 type Usuario = {
   id: string;
@@ -34,7 +34,7 @@ type Usuario = {
 
 // Gestão $$$: perfil nos módulos financeiros (só o Master define)
 const PERFIS_GESTAO_ROTULO: [string, string][] = [
-  ["", "Sem acesso aos módulos"], ["prefeito", "Prefeito"], ["vice_prefeito", "Vice-Prefeito"], ["assessor_governanca", "Assessor de Governança"], ["controlador", "Controlador"], ["financeiro", "Financeiro"],
+  ["", "Sem acesso aos módulos"], ["prefeito", "Prefeito"], ["vice_prefeito", "Vice-Prefeita"], ["assessor_governanca", "Assessor de Governança"], ["controlador", "Controlador"], ["financeiro", "Financeiro"],
   ["rh", "Recursos Humanos"], ["juridico", "Jurídico"], ["auditor", "Auditor"], ["administrador", "Administrador"], ["secretaria", "Secretaria (uma só)"],
 ];
 
@@ -289,7 +289,7 @@ export default function UsuariosPage() {
                   <select id="usuario-cargo" name="cargo" defaultValue={u?.cargo ?? ""} title="Usado na aba Governança. Não muda permissões."
                     className="w-full border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-purple-400/40 bg-white text-gray-800">
                     <option value="">Sem cargo</option>
-                    {CARGOS.map(c => <option key={c} value={c}>{c}</option>)}
+                    {CARGOS.map(c => <option key={c} value={c}>{rotuloCargo(c)}</option>)}
                   </select>
                 </div>
                 {!isNovo && (

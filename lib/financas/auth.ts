@@ -12,7 +12,7 @@ import { acessoDoMenu } from '@/lib/acessos';
 import { dbDa, PREFEITURA_PADRAO } from './db';
 import { PERFIS, pode, PODE_DO_MASTER, type Permissao } from './perfis';
 import { chaveLigada } from './chaves';
-import { cargoDe } from '@/lib/cargos';
+import { cargoDe, rotuloCargo } from '@/lib/cargos';
 
 export interface Sessao {
   usuarioId: string;
@@ -55,7 +55,7 @@ export async function sessaoAtual(): Promise<Sessao | null> {
   if (!id) return null;
   const u = await usuarioSegov(id);
   if (!u) return null;
-  return { usuarioId: u.id, prefeituraId: PREFEITURA_PADRAO, perfil: u.perfilGestao, nome: u.nome, master: u.perfil === 'master', cargo: cargoDe(u) };
+  return { usuarioId: u.id, prefeituraId: PREFEITURA_PADRAO, perfil: u.perfilGestao, nome: u.nome, master: u.perfil === 'master', cargo: rotuloCargo(cargoDe(u) ?? '') || null };
 }
 
 /**
