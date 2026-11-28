@@ -16,6 +16,7 @@ import { coletasInterrompidas, frescorFontes, STATUS_TERMINADA, textoDadosDe } f
 import { SELO_OFICIAL, selosDaExecucao } from '@/lib/financas/coleta/selos';
 import SeloDado from '@/app/dashboard/fazenda/_componentes/SeloDado';
 import { carregarPainel, resumirFolha } from '@/lib/financas/painel/compliance';
+import { contarRegrasPendentes } from '@/lib/compliance/hoje';
 import { BarrasLinha, EvolucaoAno, MES_LONGO, Numero, QuadroVinculantes, SeletorMes, TabelaExecucao, textoSaldo } from '@/app/dashboard/fazenda/_componentes/BlocosFinancas';
 
 const NOMES_MES = ['ano', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -37,7 +38,7 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
   const ultimaOk = coletas.find((c) => STATUS_TERMINADA.includes(c.status));
   const rodando = coletas.find((c) => c.status === 'rodando') ?? null;
   const novos = await db.apontamento.count({ where: { status: 'para_analise' } });
-  const regrasPropostas = await db.regra.count({ where: { estado: 'proposta' } });
+  const regrasPropostas = contarRegrasPendentes(await db.regra.findMany({ select: { codigo: true, estado: true } }));
   let conc: ResultadoConciliacao | undefined;
   try { conc = JSON.parse(ultimaOk?.resumo ?? '{}').conciliacao; } catch {}
 
@@ -177,7 +178,7 @@ export default async function Inicio({ searchParams }: { searchParams: { ate?: s
           <MedidoresLimites pes={pes} rreo={rreo} camaraPct={pctCamara} camaraAte={painel.ate} camaraAno={painel.ano} camaraProjecaoPct={painel.camara.teto && painel.camara.dotAtual > BigInt(0) ? (Number(painel.camara.dotAtual) / Number(painel.camara.teto)) * 100 : null} parametros={(await getParametros(db)).parametros} />
           <div className="grid gap-3 grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
             <Numero titulo="Receita × despesa paga" valor={textoSaldo(saldo)} tom={saldo < BigInt(0) ? 'alerta' : 'bom'} href="/dashboard/fazenda/limites" detalhe={`Receita ${brlCurto(recPer)} · pago ${brlCurto(pagoPer)} · sem restos a pagar`} />
-            <Numero titulo="Contratos vencendo em 30 dias" valor={String(painel.contratos.em30)} tom={painel.contratos.em30 ? 'alerta' : 'bom'} href="/dashboard/fazenda/contratos" detalhe={`${brlCurto(painel.contratos.valor30)} · ${painel.contratos.em90} vencem de hoje a 90 dias`} />
+            <Numero titulo="Vencem de hoje a 30 dias" valor={String(painel.contratos.em30)} tom={painel.contratos.em30 ? 'alerta' : 'bom'} href="/dashboard/fazenda/contratos" detalhe={`${brlCurto(painel.contratos.valor30)} · ${painel.contratos.em90} vencem de hoje a 90 dias`} />
             <Numero titulo="Repasse à Câmara" valor={pctCamara === null ? '—' : `${pctCamara.toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%`} href="/dashboard/fazenda/limites" detalhe={pctCamara === null ? `aguardando a receita de ${painel.camara.anoBase}` : 'do teto do art. 29-A (estimativa)'} />
             <Numero titulo="Caixa disponível" valor={painel.rreo?.caixaLiquida != null ? brlCurto(painel.rreo.caixaLiquida) : '—'} selo={painel.rreo?.caixaLiquida != null ? <SeloDado selo={SELO_OFICIAL} /> : undefined} detalhe={painel.rreo ? `em ${painel.rreo.posicao}` : 'aguardando RREO'} />
             <Numero titulo="Saldos de anos anteriores usados" valor={painel.rreo?.saldoAnteriores != null ? brlCurto(painel.rreo.saldoAnteriores) : '—'} selo={painel.rreo?.saldoAnteriores != null ? <SeloDado selo={SELO_OFICIAL} /> : undefined} detalhe="para abrir créditos no ano" />

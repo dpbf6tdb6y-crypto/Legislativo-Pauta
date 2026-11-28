@@ -58,17 +58,22 @@ export function juntar(itens: string[]): string {
 const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 
 /** A frase do alto da tela. `graves`: na ordem da lista de riscos; `folgados` e `apertados`: nomes curtos do termômetro. */
-export function fraseResumo(e: { graves: string[]; atencao: number; folgados: string[]; apertados: string[]; temDados: boolean }): string {
+export function fraseResumo(e: { graves: string[]; atencao: number; folgados: string[]; apertados: string[]; temDados: boolean; resolvidos?: number }): string {
   if (!e.temDados) return 'Ainda não há dados suficientes para dizer o que o Tribunal de Contas veria hoje.';
   const partes: string[] = [];
   if (e.graves.length >= 2) partes.push(`Se o Tribunal de Contas olhasse hoje, os dois primeiros pontos seriam ${e.graves[0]} e ${e.graves[1]}.`);
   else if (e.graves.length === 1) partes.push(`Se o Tribunal de Contas olhasse hoje, o primeiro ponto seria ${e.graves[0]}.`);
   else {
-    partes.push('Se o Tribunal de Contas olhasse hoje, não haveria ponto grave nos números que o sistema confere.');
+    partes.push(e.resolvidos
+      ? 'Não há ponto grave em aberto na lista.'
+      : 'Se o Tribunal de Contas olhasse hoje, não haveria ponto grave nos números que o sistema confere.');
     if (e.atencao) partes.push(e.atencao === 1 ? 'Há 1 ponto em atenção.' : `Há ${e.atencao} pontos em atenção.`);
   }
   if (e.folgados.length) partes.push(`${maiuscula(juntar(e.folgados))} ${e.folgados.length > 1 ? 'estão folgados' : 'está com folga'}.`);
   if (e.apertados.length) partes.push(`${maiuscula(juntar(e.apertados))} ${e.apertados.length > 1 ? 'estão perto' : 'está perto'} do limite.`);
+  if (e.resolvidos) partes.push(e.resolvidos === 1
+    ? '1 assunto dado como resolvido ainda aparece nos números.'
+    : `${e.resolvidos} assuntos dados como resolvidos ainda aparecem nos números.`);
   return partes.join(' ');
 }
 
@@ -139,7 +144,7 @@ export function montarAgenda(e: {
     const quando = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + diasAte(primeiro, hoje));
     const total = e.contratos.reduce((s, c) => s + c.valor, BigInt(0));
     por(quando, {
-      titulo: `${e.contratos.length === 1 ? '1 contrato vence' : `${e.contratos.length} contratos vencem`} em até ${janela} dias`,
+      titulo: `${e.contratos.length === 1 ? '1 contrato vence' : `${e.contratos.length} contratos vencem`} de hoje a ${janela} dias`,
       detalhe: `${e.formatarValor(total)} em contratos. Para cada um: prorrogar, licitar de novo ou encerrar. A data é a do primeiro a vencer.`,
       base: 'Lei 14.133/2021, arts. 105 a 107',
       href: `/dashboard/fazenda/contratos?prazo=${janela}&ord=prazo&dir=asc`,

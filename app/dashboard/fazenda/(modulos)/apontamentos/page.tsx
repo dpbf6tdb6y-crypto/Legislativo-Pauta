@@ -7,6 +7,9 @@ import { orgaosExecutivo } from '@/lib/financas/auditoria/dados';
 import { sugerirOrgao } from '@/lib/financas/auditoria/regras';
 import { CODIGO_ENCAMINHADO } from '@/lib/compliance/faixas';
 import AbasAuditoriaInterna from '@/app/dashboard/fazenda/_componentes/AbasAuditoriaInterna';
+import { problemasDosApontamentos } from '@/lib/compliance/ciclo';
+import { diaDe } from '@/lib/compliance/ligacao';
+import { Andamento, EtiquetaOrigem, Legenda, SeloGravidade } from '@/app/components/problemas/Problema';
 
 const ROT: Record<string, string> = { para_analise: 'para análise', procedente: 'procedente', improcedente: 'improcedente' };
 
@@ -15,6 +18,9 @@ export default async function Apontamentos({ searchParams }: { searchParams: { s
   const { s, db } = await exigir('apontamentos', 'Apontamentos', { detalhe: `status=${status}` });
   const lista = await db.apontamento.findMany({ where: status === 'todos' ? {} : { status }, orderBy: { id: 'desc' }, take: 300 });
   const regras = await db.regra.findMany();
+  const problemas = await problemasDosApontamentos(db, lista, (codigo) => regras.find((x) => x.codigo === codigo));
+  // o resolvido sai das listas de trabalho; em "todos" e no registro dos resolvidos continua visível
+  const visiveis = status === 'todos' ? lista : lista.filter((a) => problemas.get(a.id)!.estado.fase !== 'resolvido');
   const podeClassificar = pode(s.perfil, 'apontamentos_classificar');
 
   // encaminhar à secretaria (auditoria): sugere o órgão pelo empenho do apontamento
@@ -44,8 +50,10 @@ export default async function Apontamentos({ searchParams }: { searchParams: { s
         ))}
       </div>
       <p className="text-xs text-slate-500">Apontamento não é conclusão de irregularidade: é um ponto para análise, gerado por regra aprovada. Quem classifica fica registrado.</p>
-      {lista.length === 0 && <div className="cartao text-sm text-slate-500">Nenhum apontamento nesta situação. (Regras ainda não aprovadas não geram apontamentos.)</div>}
-      {lista.map((a) => {
+      {visiveis.length > 0 && <Legenda />}
+      {visiveis.length === 0 && <div className="cartao text-sm text-slate-500">Nenhum apontamento nesta situação. (Regras ainda não aprovadas não geram apontamentos.)</div>}
+      {visiveis.map((a) => {
+        const pb = problemas.get(a.id)!;
         const r = a.regraCodigo === CODIGO_ENCAMINHADO
           ? { titulo: 'Encaminhado ao controlador pela tela Hoje', baseLegal: '' }
           : regras.find((x) => x.codigo === a.regraCodigo);
@@ -57,7 +65,9 @@ export default async function Apontamentos({ searchParams }: { searchParams: { s
               <span className="text-xs text-slate-500">#{a.id} · {a.criadoEm.toLocaleString('pt-BR')}</span>
               {a.entidade === 'contrato' && <Link className="text-xs text-emerald-700 hover:underline" href={`/dashboard/fazenda/contratos/${a.entidadeId}`}>abrir contrato</Link>}
             </div>
+            <div className="mt-2 flex flex-wrap items-center gap-2"><SeloGravidade gravidade={pb.gravidade} /><EtiquetaOrigem origem={pb.origem} /></div>
             <p className="mt-1">{a.resumo}</p>
+            <div className="mt-2 max-w-xl"><Andamento situacao={pb} hoje={diaDe(new Date())} titulo={r?.titulo ?? a.regraCodigo} /></div>
             {r?.baseLegal && <p className="text-xs text-slate-500">Base legal: {r.baseLegal}</p>}
             {a.analisadoPor && <p className="text-xs mt-1">Classificado como <b>{ROT[a.status]}</b> por {a.analisadoPor} em {a.analisadoEm?.toLocaleString('pt-BR')}{a.nota ? `: ${a.nota}` : ''}</p>}
             {podeClassificar && (

@@ -6,7 +6,7 @@ import { desfazerCobranca, levarAoControlador, pedirExplicacao, type Autor } fro
 
 async function contexto() {
   const { s, db } = await exigirAcaoUsuario('cobrar');
-  const autor: Autor = { nome: s.nome, perfil: s.perfil, cargo: PERFIS[s.perfil]?.nome ?? s.perfil };
+  const autor: Autor = { nome: s.nome, perfil: s.perfil, cargo: s.cargo ?? PERFIS[s.perfil]?.nome ?? s.perfil };
   return { s, db, autor };
 }
 function atualizar() {

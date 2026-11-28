@@ -12,6 +12,7 @@ import { acessoDoMenu } from '@/lib/acessos';
 import { dbDa, PREFEITURA_PADRAO } from './db';
 import { PERFIS, pode, PODE_DO_MASTER, type Permissao } from './perfis';
 import { chaveLigada } from './chaves';
+import { cargoDe } from '@/lib/cargos';
 
 export interface Sessao {
   usuarioId: string;
@@ -19,11 +20,12 @@ export interface Sessao {
   perfil: string; // perfil da Gestão (prefeito, controlador, ...)
   master?: boolean; // usuário Master do SEGOV: tem o acesso total a Projetos, qualquer que seja o perfil da Gestão
   nome: string;
+  cargo?: string | null; // cargo no gabinete (lib/cargos.ts); só para exibir, não dá permissão
 }
 
 const CAMPOS = {
   id: true, nome: true, perfil: true, ativo: true, acessos: true, podeVerIndicacoes: true,
-  podeCriar: true, podeEditar: true, podeExcluir: true, gestaoPerfil: true, gestaoOrgaoCod: true,
+  podeCriar: true, podeEditar: true, podeExcluir: true, cargo: true, gestaoPerfil: true, gestaoOrgaoCod: true,
 } as const;
 
 type UsuarioSegov = { perfil: string; gestaoPerfil: string | null };
@@ -53,7 +55,7 @@ export async function sessaoAtual(): Promise<Sessao | null> {
   if (!id) return null;
   const u = await usuarioSegov(id);
   if (!u) return null;
-  return { usuarioId: u.id, prefeituraId: PREFEITURA_PADRAO, perfil: u.perfilGestao, nome: u.nome, master: u.perfil === 'master' };
+  return { usuarioId: u.id, prefeituraId: PREFEITURA_PADRAO, perfil: u.perfilGestao, nome: u.nome, master: u.perfil === 'master', cargo: cargoDe(u) };
 }
 
 /**

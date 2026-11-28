@@ -1,6 +1,10 @@
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { exigir } from '@/lib/financas/auth';
+import { exigir, podeNaGestao } from '@/lib/financas/auth';
+import { problemasDosPontos } from '@/lib/compliance/ciclo';
+import { chaveDoPonto, diaDe } from '@/lib/compliance/ligacao';
+import { Andamento, EtiquetaOrigem, Legenda, SeloGravidade } from '@/app/components/problemas/Problema';
+import ControlesProblema from '@/app/dashboard/fazenda/_componentes/ControlesProblema';
 import { brl, brlCurto, pctBp } from '@/lib/financas/dinheiro';
 import { pode } from '@/lib/financas/perfis';
 import { fichaSecretaria } from '@/lib/financas/auditoria/dados';
@@ -23,6 +27,9 @@ export default async function FichaSecretaria({ params, searchParams }: { params
   const pontos = ordenarPontos(f.pontos.filter((p) => verEncerrados || p.status === 'aberto' || p.status === 'respondido'), hoje);
   const encerrados = f.pontos.length - f.pontos.filter((p) => p.status === 'aberto' || p.status === 'respondido').length;
   const prazoPadrao = new Date(hoje.getTime() + 15 * 86400000).toISOString().slice(0, 10);
+  const problemas = await problemasDosPontos(db, f.pontos);
+  const maisRecente = new Map<string, number>();
+  for (const p of [...f.pontos].sort((a, b) => a.id - b.id)) if (p.status !== 'cancelado' || !maisRecente.has(chaveDoPonto(p))) maisRecente.set(chaveDoPonto(p), p.id);
 
   return (
     <div className="space-y-4">
@@ -48,7 +55,7 @@ export default async function FichaSecretaria({ params, searchParams }: { params
           ['Saldo da dotação', brlCurto(f.saldo), f.saldo < BigInt(0) ? 'empenhado acima da dotação' : 'disponível para empenhar', f.saldo < BigInt(0) ? 'text-red-700' : ''],
           ['Liquidado e não pago', brlCurto(f.liquidadoNaoPago), 'entregue, ainda sem pagamento (ano)', ''],
           ['Restos a pagar pendentes', brlCurto(f.rpPendente), `de anos anteriores, no exercício ${f.ano}`, ''],
-          ['Contratos vencendo', String(f.vencendo.length), `em até 90 dias (de ${f.contratosVinculados} ligados com certeza alta)`, f.vencendo.length ? 'text-amber-700' : ''],
+          ['Vencem de hoje a 90 dias', String(f.vencendo.length), `contratos (de ${f.contratosVinculados} ligados com certeza alta)`, f.vencendo.length ? 'text-amber-700' : ''],
         ] as const).map(([r, v, sub, c]) => (
           <div key={r} className="cartao" title={r}><div className="text-xs text-slate-500">{r}</div><div className={`text-2xl font-bold ${c}`}>{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
         ))}
@@ -61,7 +68,24 @@ export default async function FichaSecretaria({ params, searchParams }: { params
             {encerrados > 0 && <Link href={verEncerrados ? '?' : '?ver=todos'} className="text-xs text-emerald-700 hover:underline">{verEncerrados ? 'esconder encerrados' : `mostrar ${encerrados} encerrado(s)`}</Link>}
           </div>
           {pontos.length === 0 && <div className="cartao text-sm text-slate-500">Nenhum ponto em aberto com esta secretaria.</div>}
-          {pontos.map((p) => <CartaoPonto key={p.id} p={p} hoje={hoje} podeGerir={gerir} desde={f.ultimaReuniao} />)}
+          {pontos.length > 0 && <Legenda />}
+          {pontos.map((p) => {
+            const pb = problemas.get(chaveDoPonto(p))!;
+            // com mais de uma cobrança sobre o mesmo assunto, as fases aparecem na mais recente
+            const principal = maisRecente.get(pb.chave) === p.id;
+            return (
+              <CartaoPonto key={p.id} p={p} hoje={hoje} podeGerir={gerir} desde={f.ultimaReuniao} emDecisao={pb.estado.fase === 'decidido' || pb.estado.fase === 'em_acao'}>
+                {principal && (
+                  <div className="mt-2 space-y-2">
+                    <div className="flex flex-wrap items-center gap-2"><SeloGravidade gravidade={pb.gravidade} /><EtiquetaOrigem origem={pb.origem} /></div>
+                    <Andamento situacao={pb} hoje={diaDe(hoje)} titulo={p.titulo} />
+                    <ControlesProblema problema={pb} pode={{ decidir: gerir, validar: podeNaGestao(s, 'problema_validar') }} secretarias={[f.orgao]}
+                      secretariaSugerida={f.orgao.orgaoCod} textoSugerido="" prazoSugerido={prazoPadrao} hoje={diaDe(hoje)} />
+                  </div>
+                )}
+              </CartaoPonto>
+            );
+          })}
           {proj && <QuadroProjetos projetos={proj.projetos} />}
         </div>
 
@@ -69,7 +93,7 @@ export default async function FichaSecretaria({ params, searchParams }: { params
           {/* sugestões: fatos objetivos que podem virar cobrança */}
           <section className="cartao">
             <h2 className="font-semibold">Assuntos para cobrar</h2>
-            <p className="text-xs text-slate-500 mb-2">Fatos encontrados nos dados desta secretaria (contratos: os que vencem em até 30 dias). Viram cobrança só se alguém decidir.</p>
+            <p className="text-xs text-slate-500 mb-2">Fatos encontrados nos dados desta secretaria (contratos: os que vencem de hoje a 30 dias). Viram cobrança só se alguém decidir.</p>
             {f.sugestoes.length === 0 && <p className="text-sm text-slate-500">Nada novo encontrado.</p>}
             <ul className="space-y-2">
               {f.sugestoes.slice(0, 15).map((sg) => (

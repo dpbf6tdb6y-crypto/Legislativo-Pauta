@@ -40,6 +40,7 @@ export function cenario() {
     empenho: [{ id: 1, orgao: 'SECRETARIA DE EXEMPLO DE OBRAS', ano: 2026, atualizadoEm: baixadoEm, tipo: 'GLOBAL' }],
     coleta: [{ id: 1, status: 'ok', inicio: baixadoEm, fim: baixadoEm, portalAtualizadoEm: '' }],
     contrato: [contrato(1, 0), contrato(2, 12), contrato(3, 30), contrato(4, 31), contrato(5, 90, 'Contrato Vigente - Aditivado'), contrato(6, 91), contrato(7, 5, 'Contrato Encerrado'), contrato(8, -1)],
+    folhaMes: [{ anoMes: '2026/10', linhasPortal: 10, linhasColetadas: 10 }],
     regra: [] as any[],
     apontamento: [] as any[],
     pontoAuditoria: [] as any[],

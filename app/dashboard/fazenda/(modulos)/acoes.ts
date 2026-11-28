@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { exigirAcaoUsuario, registrar } from '@/lib/financas/auth';
 import { dbDa } from '@/lib/financas/db';
+import { aoClassificarApontamento } from '@/lib/compliance/ligacao';
 import { pode, type Permissao } from '@/lib/financas/perfis';
 import { mudarChave } from '@/lib/financas/chaves';
 import { REGRAS, executarRegras } from '@/lib/financas/regras/motor';
@@ -43,6 +44,8 @@ export async function classificarApontamento(form: FormData) {
   const nota = String(form.get('nota') ?? '').slice(0, 1000);
   const r = await db.apontamento.updateMany({ where: { id }, data: { status, nota, analisadoPor: s.nome, analisadoEm: new Date() } });
   if (r.count !== 1) throw new Error('apontamento não encontrado');
+  const ap = await db.apontamento.findFirst({ where: { id } });
+  if (ap) await aoClassificarApontamento(db, ap, status, nota, s.nome);
   await registrar(s, 'alterar', 'Apontamentos', `#${id} → ${status}`);
   revalidatePath('/dashboard/fazenda/apontamentos');
 }

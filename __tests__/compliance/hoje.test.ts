@@ -117,7 +117,7 @@ describe('camada de dados da tela Hoje', () => {
     const { db } = novo();
     expect((await getResumo(db, HOJE)).frase).toContain('os dois primeiros pontos seriam');
     const prazos = await getPrazos30Dias(db, HOJE);
-    expect(prazos.itens.some((i) => i.titulo === '3 contratos vencem em até 30 dias')).toBe(true);
+    expect(prazos.itens.some((i) => i.titulo === '3 contratos vencem de hoje a 30 dias')).toBe(true);
     const parado = await getDinheiroParado(db, HOJE);
     expect(parado.secretarias.map((s) => s.orgaoCod)).toEqual(['02', '04']);
     expect((await getConfiancaDados(db, HOJE)).confiavel).toBe(true);

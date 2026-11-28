@@ -168,9 +168,9 @@ export default async function Contratos({ searchParams }: { searchParams: Params
               <th className="normal-case font-normal">
                 <select name="prazo" defaultValue={filtros.prazo} className="campo !text-xs w-full py-1 font-normal">
                   <option value="">Todos</option>
-                  <option value="30">Vencem em até 30 dias</option>
-                  <option value="60">Vencem em até 60 dias</option>
-                  <option value="90">Vencem em até 90 dias</option>
+                  <option value="30">Vencem de hoje a 30 dias</option>
+                  <option value="60">Vencem de hoje a 60 dias</option>
+                  <option value="90">Vencem de hoje a 90 dias</option>
                   <option value="vencido">Já vencidos</option>
                   <option value="semfim">Sem data de fim</option>
                 </select>

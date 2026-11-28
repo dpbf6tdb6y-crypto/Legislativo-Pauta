@@ -74,5 +74,6 @@ export function bancoMemoria(inicial: Record<string, Linha[]>) {
     };
   };
   const db = new Proxy({} as any, { get: (alvo, n: string) => (n === 'then' ? undefined : (alvo[n] ??= delegado(n))) });
+  db.$transaction = async (f: (tx: unknown) => unknown) => f(db);
   return { db, tabelas };
 }

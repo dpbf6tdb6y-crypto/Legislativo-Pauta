@@ -918,6 +918,52 @@ model ComprovacaoCaixa {
   @@map("fin_comprovacao_caixa")
 }
 
+// ---------- Compliance: origem, fase e histórico de cada problema (lib/problemas/modelo.ts) ----------
+// Um problema continua registrado mesmo depois de resolvido ou de o número melhorar.
+model ProblemaCompliance {
+  id           Int      @id @default(autoincrement())
+  prefeituraId String
+  chave        String // a mesma da tela Hoje (hoje:assunto:ano, apontamento:12); liga a PontoAuditoria.origemRef
+  titulo       String
+  gravidade    String // grave | atencao | em_dia
+  origem       String // sistema | gestor | gabinete | controladoria
+  baseLegal    String   @default("")
+  levantadoEm  String // datas como AAAA-MM-DD, como no modelo
+  fase         String   @default("levantado") // levantado | em_analise | decidido | em_acao | resolvido
+  responsavel  String   @default("")
+  prazo        String   @default("")
+  onde         String   @default("")
+  concluido    Boolean  @default(false)
+  validadoPor  String   @default("")
+  resolvidoEm  String   @default("")
+  versao       Int      @default(0) // impede que duas mudanças ao mesmo tempo se sobreponham
+
+  eventos ProblemaEvento[]
+
+  @@unique([prefeituraId, chave])
+  @@index([prefeituraId, fase])
+  @@map("fin_problema")
+}
+
+// só se acrescenta: o cliente da prefeitura recusa alterar ou apagar (lib/financas/db.ts)
+model ProblemaEvento {
+  id           Int                @id @default(autoincrement())
+  prefeituraId String
+  problemaId   Int
+  data         String
+  quando       DateTime           @default(now())
+  quem         String
+  acao         String
+  de           String?
+  para         String
+  texto        String             @default("")
+  antes        String? // situação anterior em JSON, usada pelo "Desfazer"
+  problema     ProblemaCompliance @relation(fields: [problemaId], references: [id], onDelete: Restrict)
+
+  @@index([prefeituraId, problemaId])
+  @@map("fin_problema_evento")
+}
+
 model PontoAuditoria {
   id           Int       @id @default(autoincrement())
   prefeituraId String

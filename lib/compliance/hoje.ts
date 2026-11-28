@@ -98,6 +98,10 @@ export async function getConfiancaDados(db: DbPrefeitura, hoje: Date): Promise<C
     .some((i) => i.titulo.startsWith('Limite de pessoal'));
   if (!rgfOk) problemas.push(`o relatório de gestão fiscal do ${rgfEsperado(hoje).quadrimestre}º quadrimestre (RGF) ainda não está no sistema`);
 
+  const folhaIncompleta = confiancaDados({ hoje, ultimaColeta: null, coletaRodando: null, rgf: undefined, folhaMeses: await db.folhaMes.findMany(), fontes: [], interrompidas: [] })
+    .some((i) => i.titulo === 'Folha do mês mais recente incompleta');
+  if (folhaIncompleta) problemas.push('a folha de pagamento do mês mais recente ainda não está completa');
+
   const relatorios = [
     b.rreo ? `${data(b.rreo.posicao)} (orçamento, RREO)` : '',
     b.pessoal ? `${data(new Date(b.pessoal.ano, 4 * b.pessoal.quadrimestre, 0))} (gestão fiscal, RGF)` : '',
@@ -233,7 +237,7 @@ export async function getTermometro(db: DbPrefeitura, hoje: Date) {
 
 // ---------------------------------------------------------------- riscos
 
-export interface CobrancaDoRisco { pontoId: number; status: string; prazo: Date | null; orgaoNome: string; podeDesfazer: boolean }
+export interface CobrancaDoRisco { pontoId: number; status: string; prazo: Date | null; orgaoCod: string; orgaoNome: string; podeDesfazer: boolean }
 
 export interface Risco {
   chave: string;            // identifica o risco nos botões e nas cobranças
@@ -253,9 +257,18 @@ export interface Risco {
 }
 
 export interface RiscosHoje {
+  /** o que ainda pede trabalho */
   riscos: Risco[];
+  /** dados como resolvidos, mas que os números continuam mostrando: ficam no registro da auditoria */
+  resolvidos: Risco[];
   regrasPendentes: number;
   temApontamentosDeRegra: boolean;
+}
+
+/** Regras que esperam o controlador: as que ainda não foram aprovadas nem recusadas. Usada na Hoje e no Painel. */
+export function contarRegrasPendentes(gravadas: { codigo: string; estado: string }[]) {
+  const decididas = new Set(gravadas.filter((r) => r.estado !== 'proposta').map((r) => r.codigo));
+  return REGRAS.filter((r) => !decididas.has(r.codigo)).length;
 }
 
 export const getRiscos = cache(async (db: DbPrefeitura, hoje: Date): Promise<RiscosHoje> => {
@@ -291,7 +304,6 @@ export const getRiscos = cache(async (db: DbPrefeitura, hoje: Date): Promise<Ris
   // (c) apontamentos "para análise" das regras aprovadas
   const regras = await db.regra.findMany({ select: { codigo: true, estado: true } });
   const aprovadas = new Set(regras.filter((r) => r.estado === 'aprovada').map((r) => r.codigo));
-  const decididas = new Set(regras.filter((r) => r.estado !== 'proposta').map((r) => r.codigo));
   const apont = (await db.apontamento.findMany({ where: { status: 'para_analise' }, orderBy: { id: 'desc' } }))
     .filter((a) => a.regraCodigo !== CODIGO_ENCAMINHADO && aprovadas.has(a.regraCodigo));
   const assuntosNaLista = new Set(brutos.map((r) => r.assunto));
@@ -336,23 +348,27 @@ export const getRiscos = cache(async (db: DbPrefeitura, hoje: Date): Promise<Ris
 
   // situação dos botões: cobrança já enviada e ponto já levado ao controlador
   const chaves = brutos.map((r) => r.chave);
-  const [enviadas, levados] = await Promise.all([
+  const [enviadas, levados, registrados] = await Promise.all([
     db.pontoAuditoria.findMany({ where: { origemRef: { in: chaves }, status: { not: 'cancelado' } }, include: { eventos: { select: { tipo: true } } }, orderBy: { id: 'desc' } }),
     db.apontamento.findMany({ where: { chaveUnica: { in: chaves.map(chaveEncaminhado) } } }),
+    db.problemaCompliance.findMany({ where: { chave: { in: chaves } } }),
   ]);
+  const faseDe = new Map(registrados.map((p) => [p.chave, p.fase]));
   const riscos: Risco[] = brutos.map((r) => {
-    // cobrança já resolvida não segura o botão de um risco do termômetro: se o número continua ruim, dá para cobrar de novo
-    const pt = enviadas.find((x) => x.origemRef === r.chave && !(r.chave.startsWith('hoje:') && x.status === 'resolvido'));
-    const lv = levados.find((x) => x.chaveUnica === chaveEncaminhado(r.chave));
+    // cobrança já resolvida não segura o botão de um risco do termômetro nem de um assunto reaberto: dá para cobrar de novo
+    const reaberto = faseDe.get(r.chave) === 'levantado';
+    const pt = enviadas.find((x) => x.origemRef === r.chave && !((r.chave.startsWith('hoje:') || reaberto) && x.status === 'resolvido'));
+    const lv = reaberto ? undefined : levados.find((x) => x.chaveUnica === chaveEncaminhado(r.chave));
     return {
       ...r,
-      cobranca: pt ? { pontoId: pt.id, status: pt.status, prazo: pt.prazo, orgaoNome: pt.orgaoNome, podeDesfazer: pt.status === 'aberto' && !pt.eventos.some((e) => e.tipo === 'resposta') } : null,
+      cobranca: pt ? { pontoId: pt.id, status: pt.status, prazo: pt.prazo, orgaoCod: pt.orgaoCod, orgaoNome: pt.orgaoNome, podeDesfazer: pt.status === 'aberto' && !pt.eventos.some((e) => e.tipo === 'resposta') } : null,
       levado: lv ? { por: lv.valorEncontrado, em: lv.criadoEm, status: lv.status } : null,
     };
   });
   return {
-    riscos: ordenarPorSinal(riscos),
-    regrasPendentes: REGRAS.filter((r) => !decididas.has(r.codigo)).length,
+    riscos: ordenarPorSinal(riscos.filter((r) => faseDe.get(r.chave) !== 'resolvido')),
+    resolvidos: ordenarPorSinal(riscos.filter((r) => faseDe.get(r.chave) === 'resolvido')),
+    regrasPendentes: contarRegrasPendentes(regras),
     temApontamentosDeRegra: apont.length > 0,
   };
 });
@@ -438,7 +454,7 @@ export async function getCobrancas(db: DbPrefeitura, hoje: Date): Promise<Cobran
 // ---------------------------------------------------------------- resumo do alto
 
 export async function getResumo(db: DbPrefeitura, hoje: Date) {
-  const [cartoes, { riscos }] = await Promise.all([getTermometro(db, hoje), getRiscos(db, hoje)]);
+  const [cartoes, { riscos, resolvidos }] = await Promise.all([getTermometro(db, hoje), getRiscos(db, hoje)]);
   const comFolga: Assunto[] = ['educacao', 'saude', 'fundeb', 'pessoal', 'camara', 'divida'];
   const nomes = (sinal: Sinal) => cartoes.filter((c) => c.sinal === sinal && comFolga.includes(c.assunto)).map((c) => ASSUNTOS[c.assunto].curto);
   const graves = riscos.filter((r) => r.sinal === 'grave');
@@ -446,6 +462,6 @@ export async function getResumo(db: DbPrefeitura, hoje: Date) {
   return {
     graves: graves.length,
     atencao,
-    frase: fraseResumo({ graves: graves.map((r) => r.naFrase), atencao, folgados: nomes('folgado'), apertados: nomes('atencao'), temDados: cartoes.length > 0 }),
+    frase: fraseResumo({ resolvidos: resolvidos.length, graves: graves.map((r) => r.naFrase), atencao, folgados: nomes('folgado'), apertados: nomes('atencao'), temDados: cartoes.length > 0 }),
   };
 }

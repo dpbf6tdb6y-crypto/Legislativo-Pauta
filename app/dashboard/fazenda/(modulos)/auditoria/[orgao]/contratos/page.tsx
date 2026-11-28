@@ -29,7 +29,7 @@ export default async function ContratosDaSecretaria({ params, searchParams }: { 
       <div className="grid gap-3 grid-cols-2 md:grid-cols-5">
         {([
           ['Contratos vigentes', String(r.vigentes), `${r.linhas.length} no total`, ''],
-          ['Vencem em 90 dias', String(r.vencendo90), 'vigentes com fim próximo', r.vencendo90 ? 'text-amber-700' : ''],
+          ['Vencem de hoje a 90 dias', String(r.vencendo90), 'vigentes com fim próximo', r.vencendo90 ? 'text-amber-700' : ''],
           ['Empenhado', brlCurto(r.totais.empenhado), 'nestes contratos, por esta secretaria', ''],
           ['Liquidado', brlCurto(r.totais.liquidado), 'entregue e atestado', ''],
           ['Pago', brlCurto(r.totais.pago), `${brlCurto(r.totais.liquidado - r.totais.pago)} liquidado e não pago`, ''],

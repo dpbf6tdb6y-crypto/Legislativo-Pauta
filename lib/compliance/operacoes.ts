@@ -4,6 +4,8 @@
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { criarPonto, lerData, mudarStatus } from '@/lib/financas/auditoria/acoes';
 import { chaveEncaminhado, getParametros, getRiscos, type Risco } from './hoje';
+import { sincronizarRiscos } from './ciclo';
+import { diaDe, mudar } from './ligacao';
 import { assinaturaCaixa, CODIGO_ENCAMINHADO, DEFINICOES_PARAMETROS } from './faixas';
 import { chaveSecretaria, LISTA_ASSUNTOS } from './assuntos';
 import { carregarExecucao, carregarReceita } from '@/lib/financas/painel/carregar';
@@ -27,6 +29,7 @@ export async function pedirExplicacao(db: DbPrefeitura, autor: Autor, hoje: Date
   if (!orgaoCod) throw new Error('Escolha a secretaria que vai responder');
   const { parametros } = await getParametros(db);
   const prazo = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate() + parametros.cobrancaPrazoDias, 12);
+  await sincronizarRiscos(db, hoje, [r]);
   return criarPonto(db, autor.nome, {
     orgaoCod, titulo: r.titulo, descricao: textoDoRisco(r), baseLegal: r.base, prazo,
     origem: chave.startsWith('apontamento:') ? 'apontamento' : 'sugestao', origemRef: chave, perfil: autor.perfil,
@@ -47,14 +50,22 @@ export async function levarAoControlador(db: DbPrefeitura, prefeituraId: string,
   const r = await riscoAtual(db, hoje, chave);
   const chaveUnica = chaveEncaminhado(chave);
   const ja = await db.apontamento.findFirst({ where: { chaveUnica } });
-  if (ja) return ja;
-  return db.apontamento.create({
+  let pb = (await sincronizarRiscos(db, hoje, [r])).get(chave)!;
+  // já está com a Controladoria; um assunto reaberto pode ser levado de novo, no mesmo apontamento
+  if (ja && pb.estado.fase !== 'levantado') return ja;
+  const base = { data: diaDe(hoje), quem: autor.nome };
+  if (pb.estado.fase === 'resolvido') pb = await mudar(db, chave, 'reabrir', { ...base, texto: 'Reaberto ao ser levado ao controlador.' });
+  if (ja) await db.apontamento.updateMany({ where: { id: ja.id }, data: { status: 'para_analise' } });
+  const apontamento = ja ?? await db.apontamento.create({
     data: {
       prefeituraId, regraCodigo: CODIGO_ENCAMINHADO, chaveUnica, entidade: 'indicador', entidadeId: chave.slice(0, 120),
       resumo: `${r.titulo}. ${textoDoRisco(r)}\nBase legal: ${r.base}\nEncaminhado por ${autor.nome} (${autor.cargo}) em ${hoje.toLocaleDateString('pt-BR')}.`.slice(0, 3000),
       valorEncontrado: `${autor.nome} (${autor.cargo})`,
     },
   });
+  // depois da decisão, o encaminhamento só fica registrado: a fase não volta
+  await mudar(db, chave, 'analisar', { ...base, texto: `Levado ao controlador por ${autor.nome} (${autor.cargo}).`, onde: 'na Controladoria' });
+  return apontamento;
 }
 
 // ---------------------------------------------------------------- parâmetros, prazos e comprovação (controlador)

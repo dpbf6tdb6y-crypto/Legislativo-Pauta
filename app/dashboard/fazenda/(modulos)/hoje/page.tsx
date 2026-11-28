@@ -4,6 +4,8 @@ import { PERFIS, veTecnico } from '@/lib/financas/perfis';
 import {
   getCobrancas, getConfiancaDados, getDinheiroParado, getParametros, getPrazos30Dias, getResumo, getRiscos, getSecretarias, getTermometro,
 } from '@/lib/compliance/hoje';
+import { sincronizarRiscos } from '@/lib/compliance/ciclo';
+import { diaDe } from '@/lib/compliance/ligacao';
 import { BlocoResumo, Cabecalho, Cobrancas, DinheiroParado, Prazos, Riscos, Termometro } from './Blocos';
 
 // Tela inicial do Compliance: o que o Tribunal de Contas veria se auditasse hoje.
@@ -19,7 +21,7 @@ export default async function Hoje() {
 
   const agora = new Date();
   const confianca = await getConfiancaDados(db, agora);
-  const cabecalho = <Cabecalho nome={s.nome} cargo={PERFIS[s.perfil]?.nome ?? s.perfil} agora={agora} confianca={confianca} />;
+  const cabecalho = <Cabecalho nome={s.nome} cargo={s.cargo ?? PERFIS[s.perfil]?.nome ?? s.perfil} agora={agora} confianca={confianca} />;
 
   // o administrador não vê os números financeiros: só a situação dos dados (os detalhes ficam em Situação da coleta)
   if (!verNumeros)
@@ -38,6 +40,9 @@ export default async function Hoje() {
     getDinheiroParado(db, agora), getCobrancas(db, agora), getSecretarias(db, agora), getParametros(db),
   ]);
 
+  // cada risco fica registrado com origem, fase e histórico desde a primeira vez em que aparece
+  const problemas = await sincronizarRiscos(db, agora, riscos.riscos);
+
   return (
     <div className="space-y-4 pb-6">
       {cabecalho}
@@ -53,13 +58,15 @@ export default async function Hoje() {
       <Termometro cartoes={termometro} />
       <div className="grid items-start gap-4 lg:grid-cols-3">
         <div className="min-w-0 lg:col-span-2">
-          <Riscos {...riscos} secretarias={secretarias} prazoDias={parametros.cobrancaPrazoDias}
+          <Riscos {...riscos} problemas={problemas} secretarias={secretarias} prazoDias={parametros.cobrancaPrazoDias}
+            hoje={diaDe(agora)} prazoSugerido={diaDe(new Date(agora.getTime() + parametros.cobrancaPrazoDias * 86400000))}
+            pode={{ decidir: podeNaGestao(s, 'auditoria_gerir'), validar: podeNaGestao(s, 'problema_validar') }}
             podeAgir={podeNaGestao(s, 'cobrar')} podeVerRegras={podeNaGestao(s, 'apontamentos')} />
         </div>
         <div className="min-w-0 space-y-4">
           <Prazos itens={prazos.itens} />
           <DinheiroParado d={parado} />
-          <Cobrancas c={cobrancas} podeDefinir={podeNaGestao(s, 'auditoria_gerir')} />
+          <Cobrancas c={cobrancas} podeDefinir={podeNaGestao(s, 'auditoria_gerir')} podeVerRegistro={podeNaGestao(s, 'apontamentos')} />
         </div>
       </div>
     </div>

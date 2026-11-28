@@ -12,11 +12,16 @@ const MODELOS_FINANCEIROS = new Set([
   'Coleta', 'ArquivoBruto', 'DespesaOrgaoMes', 'DespesaNaturezaMes', 'DespesaFuncaoMes', 'ConferenciaOficial', 'Empenho', 'Liquidacao', 'Pagamento', 'RetencaoLeitura',
   'Retencao', 'RestoPagar', 'Contrato', 'LigacaoContratoEmpenho', 'ReceitaContaMes',
   'RegistroAcesso', 'Chave', 'ChaveHistorico', 'FolhaMes', 'FolhaLinha', 'IndicadorFiscal', 'Regra', 'Apontamento',
-  'ParametroCompliance', 'PrazoTribunal', 'ComprovacaoCaixa',
+  'ParametroCompliance', 'PrazoTribunal', 'ComprovacaoCaixa', 'ProblemaCompliance', 'ProblemaEvento',
   'ResponsavelSecretaria', 'PontoAuditoria', 'EventoAuditoria', 'ReuniaoSecretaria',
   'DocumentoAssinatura', 'EventoDocumento', 'AnexoDocumento', 'RelatorioAuditoria',
   'Projeto', 'ProjetoSecretaria', 'EtapaProjeto', 'EventoProjeto', 'VinculoProjeto', 'RiscoProjeto', 'IndicadorProjeto', 'LeituraIndicador',
 ]);
+// histórico que não se apaga nem se reescreve: só entra registro novo
+const SO_ACRESCENTA: Record<string, Set<string>> = {
+  ProblemaEvento: new Set(['update', 'updateMany', 'upsert', 'delete', 'deleteMany']),
+  ProblemaCompliance: new Set(['delete', 'deleteMany']),
+};
 const LEITURA_ESCRITA_EM_MASSA = new Set([
   'findMany', 'findFirst', 'findFirstOrThrow', 'count', 'aggregate', 'groupBy', 'updateMany', 'deleteMany',
 ]);
@@ -34,6 +39,9 @@ export function dbDa(prefeituraId: string) {
         async $allOperations({ model, operation, args, query }) {
           if (!MODELOS_FINANCEIROS.has(model)) {
             throw new Error(`Acesso a ${model} não é permitido pelo cliente de uma prefeitura`);
+          }
+          if (SO_ACRESCENTA[model]?.has(operation)) {
+            throw new Error(`${operation} não é permitido em ${model}: o histórico não se apaga`);
           }
           const a = (args ?? {}) as Record<string, any>;
           if (LEITURA_ESCRITA_EM_MASSA.has(operation)) {
