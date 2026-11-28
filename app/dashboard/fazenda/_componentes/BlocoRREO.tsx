@@ -74,20 +74,23 @@ export default function BlocoRREO({ r, divida }: { r: ResumoRREO | null; divida:
         {r && (
           <>
             <p className="text-xs text-slate-500">Restos a pagar de anos anteriores · {pos}</p>
-            <table className="w-full text-sm mt-2">
-              <thead><tr className="text-xs text-slate-500"><th className="text-left font-normal"></th><th className="text-right font-normal">inscrito</th><th className="text-right font-normal">pago</th><th className="text-right font-normal">cancelado</th><th className="text-right font-normal">falta</th></tr></thead>
+            {/* uma linha por faixa: números e rótulo não quebram; se a coluna ficar estreita demais, a tabela rola */}
+            <div className="overflow-x-auto">
+            <table className="w-full text-[13px] mt-2 whitespace-nowrap">
+              <thead><tr className="text-xs text-slate-500"><th className="text-left font-normal"></th><th className="text-right font-normal pl-2">inscrito</th><th className="text-right font-normal pl-2">pago</th><th className="text-right font-normal pl-2">cancelado</th><th className="text-right font-normal pl-2">falta</th></tr></thead>
               <tbody>
                 {([['Processados (já entregues)', r.rp.processados], ['Não processados', r.rp.naoProcessados]] as const).map(([n, x]) => (
                   <tr key={n} className="border-t border-slate-100">
-                    <td className="py-1">{n}</td>
-                    <td className="py-1 text-right tabular-nums">{x.inscrito !== null ? brlCurto(x.inscrito) : '—'}</td>
-                    <td className="py-1 text-right tabular-nums">{x.pago !== null ? brlCurto(x.pago) : '—'}</td>
-                    <td className="py-1 text-right tabular-nums">{x.cancelado !== null ? brlCurto(x.cancelado) : '—'}</td>
-                    <td className="py-1 text-right tabular-nums font-semibold">{x.saldo !== null ? brlCurto(x.saldo) : '—'}</td>
+                    <td className="py-1 pr-1">{n}</td>
+                    <td className="py-1 pl-2 text-right tabular-nums">{x.inscrito !== null ? brlCurto(x.inscrito) : '—'}</td>
+                    <td className="py-1 pl-2 text-right tabular-nums">{x.pago !== null ? brlCurto(x.pago) : '—'}</td>
+                    <td className="py-1 pl-2 text-right tabular-nums">{x.cancelado !== null ? brlCurto(x.cancelado) : '—'}</td>
+                    <td className="py-1 pl-2 text-right tabular-nums font-semibold">{x.saldo !== null ? brlCurto(x.saldo) : '—'}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
+            </div>
             {rpSaldo !== null && <p className="text-xs text-slate-500 mt-1">Ainda a pagar de anos anteriores: {brlCurto(rpSaldo)}.</p>}
           </>
         )}
