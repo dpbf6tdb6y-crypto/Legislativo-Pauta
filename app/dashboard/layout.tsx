@@ -207,6 +207,41 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
         {/* Navegação */}
         <nav className="flex-1 p-2 space-y-0.5 overflow-y-auto mt-2">
+          {/* Compliance e Governança vêm primeiro no menu */}
+          {acessoDoMenu(usuarioSessao, "gestao").ver && (() => {
+            const active = pathname.startsWith(fazendaItem.href);
+            return (
+              <Link href={fazendaItem.href}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all"
+                style={active
+                  ? { background: FAZENDA_GRADIENT, color: "#fff", fontWeight: 600 }
+                  : { color: FAZENDA_COLOR }}
+                onMouseEnter={e => { if (!active) e.currentTarget.style.background = NAV_HOVER_BG; }}
+                onMouseLeave={e => { if (!active) e.currentTarget.style.background = "transparent"; }}>
+                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={fazendaItem.icon} />
+                </svg>
+                {sidebarOpen && <span>{fazendaItem.label}</span>}
+              </Link>
+            );
+          })()}
+          {acessoDoMenu(usuarioSessao, "gestao").ver && (() => {
+            const active = pathname.startsWith(projetosItem.href);
+            return (
+              <Link href={projetosItem.href} title={projetosItem.label} aria-current={active ? "page" : undefined}
+                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all"
+                style={active
+                  ? { background: ACCENT_GRADIENT, color: "#fff", fontWeight: 600 }
+                  : { color: NAV_INACTIVE }}
+                onMouseEnter={e => { if (!active) { e.currentTarget.style.background = NAV_HOVER_BG; e.currentTarget.style.color = "#fff"; } }}
+                onMouseLeave={e => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = NAV_INACTIVE; } }}>
+                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={projetosItem.icon} />
+                </svg>
+                {sidebarOpen && <span>{projetosItem.label}</span>}
+              </Link>
+            );
+          })()}
           {navItems.filter((i) => acessoDoMenu(usuarioSessao, i.chave as any).ver).map((item) => {
             const active = pathname === item.href || (item.href !== "/dashboard" && pathname.startsWith(item.href));
             return (
@@ -242,40 +277,6 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
                 {sidebarOpen && <span>{indicacoesItem.label}</span>}
               </Link>
             )
-          })()}
-          {acessoDoMenu(usuarioSessao, "gestao").ver && (() => {
-            const active = pathname.startsWith(fazendaItem.href);
-            return (
-              <Link href={fazendaItem.href}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all"
-                style={active
-                  ? { background: FAZENDA_GRADIENT, color: "#fff", fontWeight: 600 }
-                  : { color: FAZENDA_COLOR }}
-                onMouseEnter={e => { if (!active) e.currentTarget.style.background = NAV_HOVER_BG; }}
-                onMouseLeave={e => { if (!active) e.currentTarget.style.background = "transparent"; }}>
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={fazendaItem.icon} />
-                </svg>
-                {sidebarOpen && <span>{fazendaItem.label}</span>}
-              </Link>
-            );
-          })()}
-          {acessoDoMenu(usuarioSessao, "gestao").ver && (() => {
-            const active = pathname.startsWith(projetosItem.href);
-            return (
-              <Link href={projetosItem.href} title={projetosItem.label} aria-current={active ? "page" : undefined}
-                className="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm transition-all"
-                style={active
-                  ? { background: ACCENT_GRADIENT, color: "#fff", fontWeight: 600 }
-                  : { color: NAV_INACTIVE }}
-                onMouseEnter={e => { if (!active) { e.currentTarget.style.background = NAV_HOVER_BG; e.currentTarget.style.color = "#fff"; } }}
-                onMouseLeave={e => { if (!active) { e.currentTarget.style.background = "transparent"; e.currentTarget.style.color = NAV_INACTIVE; } }}>
-                <svg className="w-5 h-5 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={projetosItem.icon} />
-                </svg>
-                {sidebarOpen && <span>{projetosItem.label}</span>}
-              </Link>
-            );
           })()}
         </nav>
 
