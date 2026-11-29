@@ -1,6 +1,7 @@
 import { exigir } from '@/lib/financas/auth';
 import { brl, brlCurto, pct } from '@/lib/financas/dinheiro';
-import { getParametros } from '@/lib/compliance/hoje';
+import { getParametros, getTermometro } from '@/lib/compliance/hoje';
+import AlertaDestaque, { LATERAL, REALCE } from '@/app/dashboard/fazenda/_componentes/AlertaDestaque';
 import { pagoContraReceita } from '@/lib/financas/painel/fiscal';
 import { anoMaisRecente, carregarPainel, partesObrigatorias } from '@/lib/financas/painel/compliance';
 import { SELO_OFICIAL, selosDaExecucao } from '@/lib/financas/coleta/selos';
@@ -15,7 +16,7 @@ const num = (v: string | undefined) => (v === undefined ? null : Number(v));
 const pc = (v: number | null, c = 2) => (v === null ? '—' : `${v.toLocaleString('pt-BR', { minimumFractionDigits: c, maximumFractionDigits: c })}%`);
 const din = (v: string | undefined) => (v === undefined ? '—' : brl(BigInt(Math.round(Number(v) * 100))));
 
-export default async function Limites({ searchParams }: { searchParams: { ano?: string; ate?: string } }) {
+export default async function Limites({ searchParams }: { searchParams: { ano?: string; ate?: string; destaque?: string } }) {
   const hoje = new Date();
   const { db } = await exigir('orcamento', 'Limites legais', { detalhe: JSON.stringify(searchParams), modulo: 'orcamento' });
   const ano = Number(searchParams.ano) || await anoMaisRecente(db, hoje);
@@ -48,6 +49,15 @@ export default async function Limites({ searchParams }: { searchParams: { ano?: 
     { nome: 'Dívida consolidada líquida', regra: `limite de ${pc(num(g('dcl_limite_pct')), 0)} da RCL (Res. Senado 40/2001)`, valor: pc(num(g('dcl_pct'))), situacao: num(g('dcl_pct')) === null ? 'sem dado' : num(g('dcl_pct'))! < num(g('dcl_limite_pct'))! ? 'dentro do limite' : 'acima do limite', bom: num(g('dcl_pct')) === null ? null : num(g('dcl_pct'))! < num(g('dcl_limite_pct'))!, origem: q ? `RGF ${q}º quadrimestre` : '' },
   ];
 
+  // veio de "Ver detalhes": marca a informação do alerta (só na posição atual, sem outro ano ou mês escolhido)
+  const alerta = searchParams.destaque && !searchParams.ano && !searchParams.ate
+    ? (await getTermometro(db, hoje)).find((c) => c.assunto === searchParams.destaque) : undefined;
+  const LINHA: Record<string, string> = { pessoal: 'Despesa com pessoal (Executivo)', educacao: 'Educação (MDE)', saude: 'Saúde (ASPS)', fundeb: 'FUNDEB na remuneração', divida: 'Dívida consolidada líquida' };
+  const naTabela = alerta && (LINHA[alerta.assunto] || alerta.assunto === 'camara') ? alerta : undefined;
+  const nasMetas = alerta?.assunto === 'meta_fiscal' ? alerta : undefined;
+  const marca = (nome: string) => (naTabela && (LINHA[naTabela.assunto] ?? 'camara') === nome ? REALCE[naTabela.sinal] : '');
+  const celula = (bim: number) => (nasMetas && bim === b ? ` font-bold ${REALCE[nasMetas.sinal]}` : '');
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end gap-3">
@@ -67,13 +77,14 @@ export default async function Limites({ searchParams }: { searchParams: { ano?: 
         <Numero titulo="Saldo do exercício" valor={textoSaldo(saldo)} tom={saldo < Z ? 'alerta' : 'bom'} detalhe={saldo < Z ? 'pago acima da receita arrecadada no período' : 'a receita cobriu o que foi pago'} />
       </div>
 
-      <section className="cartao overflow-x-auto">
+      <section id={naTabela ? 'destaque' : undefined} className={`cartao overflow-x-auto scroll-mt-20 ${naTabela ? LATERAL[naTabela.sinal] : ''}`}>
+        {naTabela && <AlertaDestaque alerta={naTabela} />}
         <h2 className="font-semibold mb-2">Limites e mínimos da lei <SeloDado selo={SELO_OFICIAL} /></h2>
         <table className="tabela">
           <thead><tr><th>Exigência</th><th>Regra</th><th className="n">Apurado</th><th>Situação</th><th>Relatório</th></tr></thead>
           <tbody>
-            {limites.map((l) => <tr key={l.nome}><td className="font-medium">{l.nome}</td><td className="text-xs text-slate-600">{l.regra}</td><td className="n font-semibold">{l.valor}</td><td className={`text-xs font-medium ${l.bom === null ? 'text-slate-500' : l.bom ? 'text-emerald-800' : 'text-amber-800'}`}>{l.bom === null ? '' : l.bom ? '✓ ' : '! '}{l.situacao}</td><td className="text-xs text-slate-500">{l.origem}</td></tr>)}
-            <tr>
+            {limites.map((l) => <tr key={l.nome} className={marca(l.nome)}><td className="font-medium">{l.nome}</td><td className="text-xs text-slate-600">{l.regra}</td><td className="n font-semibold">{l.valor}</td><td className={`text-xs font-medium ${l.bom === null ? 'text-slate-500' : l.bom ? 'text-emerald-800' : 'text-amber-800'}`}>{l.bom === null ? '' : l.bom ? '✓ ' : '! '}{l.situacao}</td><td className="text-xs text-slate-500">{l.origem}</td></tr>)}
+            <tr className={marca('camara')}>
               <td className="font-medium">Repasse à Câmara (art. 29-A)</td>
               <td className="text-xs text-slate-600">{p.camara.pct === null || p.camara.teto === null ? `depende da receita de ${p.camara.anoBase} e da população` : `teto de ${pc(p.camara.pct, 1)} sobre ${brlCurto(p.camara.base)} de ${p.camara.anoBase} = ${brl(p.camara.teto)}`}</td>
               <td className="n font-semibold">{camaraPct === null ? '—' : `${pc(camaraPct, 1)} do teto`}</td>
@@ -98,12 +109,13 @@ export default async function Limites({ searchParams }: { searchParams: { ano?: 
         </section>
       </div>
 
-      <section className="cartao overflow-x-auto">
+      <section id={nasMetas ? 'destaque' : undefined} className={`cartao overflow-x-auto scroll-mt-20 ${nasMetas ? LATERAL[nasMetas.sinal] : ''}`}>
+        {nasMetas && <AlertaDestaque alerta={nasMetas} />}
         <h2 className="font-semibold mb-2">Metas fiscais, bimestre a bimestre <SeloDado selo={SELO_OFICIAL} /></h2>
         {!bims.length ? <p className="text-sm text-slate-500">Sem RREO de {ano} coletado.</p> : (
           <table className="tabela">
             <thead><tr><th>Bimestre</th><th className="n">Educação</th><th className="n">Saúde</th><th className="n">FUNDEB</th><th className="n">Resultado primário</th><th className="n">Meta primário (ano)</th><th className="n">Resultado nominal</th><th className="n">Resultado orçamentário</th><th className="n">Saldos anteriores usados</th></tr></thead>
-            <tbody>{bims.map((x) => <tr key={x}><td>{x}º</td><td className="n">{pc(num(r('mde_pct', x)))}</td><td className="n">{pc(num(r('asps_pct', x)))}</td><td className="n">{pc(num(r('fundeb_pct', x)))}</td><td className="n">{din(r('primario_apurado', x))}</td><td className="n">{din(r('primario_meta', x))}</td><td className="n">{din(r('nominal_apurado', x))}</td><td className="n">{din(r('resultado_orcamentario', x))}</td><td className="n">{din(r('saldo_exercicios_anteriores', x))}</td></tr>)}</tbody>
+            <tbody>{bims.map((x) => <tr key={x}><td className={celula(x)}>{x}º</td><td className="n">{pc(num(r('mde_pct', x)))}</td><td className="n">{pc(num(r('asps_pct', x)))}</td><td className="n">{pc(num(r('fundeb_pct', x)))}</td><td className={`n${celula(x)}`}>{din(r('primario_apurado', x))}</td><td className={`n${celula(x)}`}>{din(r('primario_meta', x))}</td><td className="n">{din(r('nominal_apurado', x))}</td><td className="n">{din(r('resultado_orcamentario', x))}</td><td className="n">{din(r('saldo_exercicios_anteriores', x))}</td></tr>)}</tbody>
           </table>
         )}
         <p className="text-xs text-slate-500 mt-2">Como a contabilidade publicou no SICONFI. Os mínimos e as metas valem para o ano inteiro. Resultado negativo é ponto para a Contabilidade explicar, não conclusão de irregularidade.</p>

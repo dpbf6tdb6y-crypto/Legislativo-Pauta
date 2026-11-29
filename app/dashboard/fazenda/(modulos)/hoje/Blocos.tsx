@@ -6,6 +6,7 @@ import { dataPorExtenso, iniciais, saudacao, type ItemAgenda } from '@/lib/compl
 import type { CartaoTermometro, CobrancasHoje, ConfiancaHoje, DinheiroParadoHoje, Risco } from '@/lib/compliance/hoje';
 import { acaoDesfazer, acaoLevarAoControlador, acaoPedirExplicacao } from './acoes';
 import BotaoEnviar from './BotaoEnviar';
+import RolarAteAncora from '@/app/dashboard/fazenda/_componentes/RolarAteAncora';
 import { Andamento, EtiquetaOrigem, Legenda, SeloGravidade } from '@/app/components/problemas/Problema';
 import ControlesProblema, { type PodeNoProblema } from '@/app/dashboard/fazenda/_componentes/ControlesProblema';
 import type { Problema } from '@/lib/compliance/problemas';
@@ -75,11 +76,12 @@ export function BlocoResumo({ frase, atalhos }: { frase: string; atalhos: { rotu
 export function Termometro({ cartoes }: { cartoes: CartaoTermometro[] }) {
   return (
     <section id="termometro" aria-labelledby="t-termometro" className="scroll-mt-20">
+      <RolarAteAncora prefixo="alerta-" />
       <h2 id="t-termometro" className="mb-2 text-lg font-bold text-[#0B3A4C]">Como o Tribunal veria hoje</h2>
       {!cartoes.length && <p className="cartao text-sm text-slate-600">Os relatórios oficiais ainda não estão no sistema.</p>}
       <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {cartoes.map((c) => (
-          <li key={c.assunto} className={`flex flex-col rounded-lg border border-l-4 border-slate-200 bg-white p-3 ${BORDA[c.sinal]}`}>
+          <li key={c.assunto} id={`alerta-${c.assunto}`} className={`scroll-mt-20 target:ring-2 target:ring-[#146484] flex flex-col rounded-lg border border-l-4 border-slate-200 bg-white p-3 ${BORDA[c.sinal]}`}>
             <div className="mb-1"><Selo sinal={c.sinal} texto={c.selo} /></div>
             <h3 className="text-sm font-bold text-slate-900">{c.nome} {c.sigla && <small className="font-normal text-slate-500">({c.sigla})</small>}</h3>
             <p className="text-2xl font-bold tabular-nums text-[#0B3A4C]">{c.valor}</p>

@@ -5,15 +5,18 @@
 // O que não tem explicação nos números publicados aparece como pergunta para a contabilidade.
 import { brlCurto, pctBp } from '@/lib/financas/dinheiro';
 import type { CaixaDoAno, CoberturaCreditos, DividaLRF, ResumoRREO } from '@/lib/financas/painel/fiscal';
+import type { CartaoTermometro } from '@/lib/compliance/hoje';
+import AlertaDestaque, { LATERAL, REALCE } from './AlertaDestaque';
 
 const Z = BigInt(0);
 const sinal = (v: bigint) => `${v < Z ? '−' : '+'}${brlCurto(v < Z ? -v : v)}`;
 
-export default function BlocoCaixaLOA({ cobertura: c, caixa, rreo, divida }: {
+export default function BlocoCaixaLOA({ cobertura: c, caixa, rreo, divida, alerta }: {
   cobertura: CoberturaCreditos | null;
   caixa: CaixaDoAno | null;
   rreo: ResumoRREO | null;
   divida: DividaLRF | null;
+  alerta?: CartaoTermometro;
 }) {
   if (!c && !caixa) return null;
   const primario = rreo?.primario && rreo.primario.meta !== null && rreo.primario.apurado !== null && rreo.primario.apurado < rreo.primario.meta ? rreo.primario : null;
@@ -22,7 +25,8 @@ export default function BlocoCaixaLOA({ cobertura: c, caixa, rreo, divida }: {
     <div className="grid gap-4 md:grid-cols-2">
       {/* ---------- LOA × receita ---------- */}
       {c && (
-        <section className="cartao" id="loa">
+        <section className={`cartao scroll-mt-20 ${alerta ? LATERAL[alerta.sinal] : ''}`} id={alerta ? 'destaque' : 'loa'}>
+          {alerta && <AlertaDestaque alerta={alerta} />}
           <h2 className="font-semibold">LOA {c.ano}: de onde veio o dinheiro do aumento da despesa</h2>
           <p className="text-xs text-slate-500">Município (Executivo + Câmara) · dotação do portal × previsão de receita líquida</p>
           <table className="tabela mt-2">
@@ -40,7 +44,7 @@ export default function BlocoCaixaLOA({ cobertura: c, caixa, rreo, divida }: {
                 (Lei 4.320/1964, art. 43, §1º).
               </p>
               {c.saldoAnteriores !== null && (
-                <p>
+                <p className={alerta ? `rounded p-2 ${REALCE[alerta.sinal]}` : undefined}>
                   O RREO{rreo ? ` do ${rreo.bimestre}º bimestre` : ''} informa <b>{brlCurto(c.saldoAnteriores)}</b> de saldo de anos anteriores usado.{' '}
                   {c.semExplicacao && c.semExplicacao > Z
                     ? <span className="text-amber-800">Ficam <b>{brlCurto(c.semExplicacao)}</b> sem cobertura identificada nos números publicados.</span>

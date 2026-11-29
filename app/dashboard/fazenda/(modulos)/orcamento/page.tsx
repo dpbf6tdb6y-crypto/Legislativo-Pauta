@@ -5,11 +5,12 @@ import { carregarDivida, carregarRPPagos, carregarRREO } from '@/lib/financas/pa
 import BlocoCaixaLOA from '@/app/dashboard/fazenda/_componentes/BlocoCaixaLOA';
 import { selosDaExecucao } from '@/lib/financas/coleta/selos';
 import SeloDado from '@/app/dashboard/fazenda/_componentes/SeloDado';
+import { getTermometro } from '@/lib/compliance/hoje';
 
 const MESES = ['Ano inteiro', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
 // Orçamento e metas: a LOA, o equilíbrio e a projeção. Receita, Despesas e Limites legais têm cada um a sua aba em Finanças.
-export default async function Orcamento({ searchParams }: { searchParams: { ano?: string } }) {
+export default async function Orcamento({ searchParams }: { searchParams: { ano?: string; destaque?: string } }) {
   const ano = Number(searchParams.ano ?? new Date().getFullYear());
   const { db } = await exigir('orcamento', 'Orçamento e metas', { detalhe: String(ano), modulo: 'orcamento' });
 
@@ -41,6 +42,10 @@ export default async function Orcamento({ searchParams }: { searchParams: { ano?
   const saldoAnteriores = rreo && rreo.ano === ano ? rreo.saldoExerciciosAnteriores : null;
   const cobertura = equilibrio ? coberturaCreditos(ano, equilibrio, saldoAnteriores) : null;
   const caixa = resumo && orgaosAno.length ? caixaDoAno(ano, resumo.liquida.arrecadado, tAno.pago, rpPagos, saldoAnteriores) : null;
+
+  // veio de "Ver detalhes" do alerta de créditos adicionais
+  const alerta = searchParams.destaque === 'creditos' && !searchParams.ano
+    ? (await getTermometro(db, new Date())).find((c) => c.assunto === 'creditos') : undefined;
 
   return (
     <div className="space-y-4">
@@ -104,7 +109,7 @@ export default async function Orcamento({ searchParams }: { searchParams: { ano?
         </div>
       </div>
 
-      <BlocoCaixaLOA cobertura={cobertura} caixa={caixa} rreo={rreo && rreo.ano === ano ? rreo : null} divida={divida} />
+      <BlocoCaixaLOA cobertura={cobertura} caixa={caixa} rreo={rreo && rreo.ano === ano ? rreo : null} divida={divida} alerta={alerta} />
 
       {/* ---------- despesa: fixada × executada ---------- */}
       <div className="cartao overflow-x-auto">

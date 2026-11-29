@@ -134,7 +134,7 @@ function montarTermometro(b: Base): CartaoTermometro[] {
   const p: Parametros = b.parametros;
   const cartoes: CartaoTermometro[] = [];
   const novo = (assunto: Assunto, x: Omit<CartaoTermometro, 'assunto' | 'nome' | 'sigla'>) =>
-    cartoes.push({ assunto, nome: ASSUNTOS[assunto].nome, sigla: ASSUNTOS[assunto].sigla, ...x });
+    cartoes.push({ assunto, nome: ASSUNTOS[assunto].nome, sigla: ASSUNTOS[assunto].sigla, ...x, href: `${x.href}?destaque=${assunto}#destaque` });
   const limites = '/dashboard/fazenda/limites';
   const { rreo } = b;
   const fonteRREO = rreo ? `Relatório oficial (RREO), ${rreo.bimestre}º bimestre de ${rreo.ano} · posição em ${data(rreo.posicao)}` : '';
@@ -163,7 +163,7 @@ function montarTermometro(b: Base): CartaoTermometro[] {
           ? `O orçamento de despesa subiu ${mi(c.aumentoDespesa)}; ${mi(c.semExplicacao)} não aparecem cobertos nos números publicados.`
           : 'O aumento do orçamento aparece coberto nos números publicados.',
         fonte: `Portal da Transparência (${b.portalEm ? data(b.portalEm) : 'sem data'}) e RREO ${rreo!.bimestre}º bimestre de ${rreo!.ano}`,
-        sinal: e.sinal, selo: e.texto, href: '/dashboard/fazenda/orcamento#loa',
+        sinal: e.sinal, selo: e.texto, href: '/dashboard/fazenda/orcamento',
       });
     }
   }
