@@ -9,6 +9,7 @@ import AprovacaoRelatorioListener from "./_components/AprovacaoRelatorioListener
 import SomenteLeitura from "./_components/SomenteLeitura";
 import { acessoDoMenu, menuDaRota, rotaDeCadastro, rotaDeEdicao } from "@/lib/acessos";
 import ConfigGate from "./_components/ConfigGate";
+import FraseCabecalho from "./_components/FraseCabecalho";
 
 const navItems = [
   { href: "/dashboard", chave: "dashboard", label: "Dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -49,7 +50,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   const { data: session, status } = useSession();
   const router = useRouter();
   const pathname = usePathname();
-  const { hideAtualizar } = useTopbar();
+  const { hideAtualizar, leftContent, rightContent } = useTopbar();
   // Menu recolhido por padrão: só os ícones aparecem; ao passar o mouse ele abre por cima do
   // conteúdo. O botão do alto fixa (fica aberto e ocupa espaço) ou solta o menu — a escolha
   // é lembrada neste navegador.
@@ -375,6 +376,8 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
+          {/* assinatura no meio, só quando a página não usa a faixa */}
+          {!leftContent && !rightContent && !hideAtualizar && <FraseCabecalho />}
           <TopbarLeft />
           <TopbarRight />
           {/* Escondido quando a própria página já tem seu botão equivalente
