@@ -102,6 +102,18 @@ export function GraficoLinhas({ rotulos, series, titulo, altura = 220 }: { rotul
   );
 }
 
+/** Valor escrito na ponta da coluna (em cima; embaixo quando negativo). O valor completo continua na dica. */
+function ValorDaColuna({ x, base, texto, duas, abaixo, forte }: { x: number; base: number; texto: string; duas: boolean; abaixo: boolean; forte: boolean }) {
+  const [numero, ...unidade] = texto.split(' ');
+  const linhas = duas && unidade.length ? [numero, unidade.join(' ')] : [texto];
+  const y = abaixo ? base + 12 : base - 5 - (linhas.length - 1) * 11;
+  return (
+    <text x={x} y={y} textAnchor="middle" fontSize={duas ? 10 : 11} fontWeight={forte ? 700 : 600} fill="#1e293b" className="tabular-nums">
+      {linhas.map((l, n) => <tspan key={n} x={x} dy={n ? 11 : 0}>{l}</tspan>)}
+    </text>
+  );
+}
+
 /** Colunas de uma série. Com `sinal`, negativo fica em vermelho e abaixo da linha de base. */
 /**
  * Colunas. Com `href` em cada item, a coluna vira escolha: clicar (ou Enter na coluna lida pelas setas) abre o endereço,
@@ -112,12 +124,18 @@ export function GraficoColunas({ itens, titulo, sinal = false, altura = 200 }: {
   const temAtivo = itens.some((x) => x.ativo);
   const [ref, w] = useLargura();
   const [i, setI] = useState<number | null>(null);
-  const m = { e: 58, d: 8, t: 12, b: 24 };
   const n = itens.length;
+  // valor no topo de cada coluna: se não couber numa linha, o número fica em cima e a unidade (mi, bi) embaixo
+  const faixaPrevista = (w - 58 - 8) / Math.max(1, n);
+  const emDuasLinhas = itens.some((x) => curto(x.valor).length * 5.8 > faixaPrevista - 2);
+  const folga = emDuasLinhas ? 26 : 14, temNegativo = itens.some((x) => x.valor < 0);
+  const m = { e: 58, d: 8, t: 8 + folga, b: 24 + (temNegativo ? folga : 0) };
+  // a altura cresce junto com a folga, para as colunas não encolherem
+  const alt = altura + (m.t - 12) + (m.b - 24);
   const maxP = teto(Math.max(0, ...itens.map((x) => x.valor))), maxN = sinal ? teto(Math.max(0, ...itens.map((x) => -x.valor))) : 0;
   const temNeg = itens.some((x) => x.valor < 0);
   const total = maxP + (temNeg ? maxN : 0);
-  const Y = (v: number) => m.t + ((altura - m.t - m.b) * ((temNeg || maxP ? maxP : 1) - v)) / total;
+  const Y = (v: number) => m.t + ((alt - m.t - m.b) * ((temNeg || maxP ? maxP : 1) - v)) / total;
   const faixa = (w - m.e - m.d) / Math.max(1, n), larg = Math.min(24, faixa * 0.62);
   const teclas = (e: KeyboardEvent) => {
     if (e.key === 'ArrowRight') setI((x) => Math.min(n - 1, (x ?? -1) + 1));
@@ -133,7 +151,7 @@ export function GraficoColunas({ itens, titulo, sinal = false, altura = 200 }: {
   };
   return (
     <div ref={ref} className="relative outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded" tabIndex={0} role="img" aria-label={`${titulo}. Use as setas para ler cada coluna.`} onKeyDown={teclas} onBlur={() => setI(null)} onPointerLeave={() => setI(null)}>
-      <svg width={w} height={altura} className="block">
+      <svg width={w} height={alt} className="block">
         {[1, 0.5].map((f) => (
           <g key={f}>
             <line x1={m.e} x2={w - m.d} y1={Y(maxP * f)} y2={Y(maxP * f)} stroke={GRADE} />
@@ -146,9 +164,10 @@ export function GraficoColunas({ itens, titulo, sinal = false, altura = 200 }: {
           const cx = m.e + faixa * (k + 0.5);
           return (
             <g key={x.rotulo} onPointerEnter={() => setI(k)} onPointerDown={() => setI(k)} onClick={x.href ? () => router.push(x.href!, { scroll: false }) : undefined} style={x.href ? { cursor: 'pointer' } : undefined}>
-              <rect x={m.e + faixa * k} y={m.t} width={faixa} height={altura - m.t - m.b} fill="transparent" />
+              <rect x={m.e + faixa * k} y={m.t} width={faixa} height={alt - m.t - m.b} fill="transparent" />
               <path d={coluna(x.valor, cx)} fill={x.valor < 0 ? '#d03b3b' : COR_SERIE[0]} opacity={temAtivo && !x.ativo ? 0.4 : i === null || i === k ? 1 : 0.55} />
-              <text x={cx} y={altura - 7} textAnchor="middle" fontSize="11" fontWeight={x.ativo ? 700 : 400} fill={x.ativo ? '#0f172a' : TEXTO}>{x.rotulo}</text>
+              <ValorDaColuna x={cx} base={Y(x.valor)} texto={curto(x.valor)} duas={emDuasLinhas} abaixo={x.valor < 0} forte={!!x.ativo} />
+              <text x={cx} y={alt - 7} textAnchor="middle" fontSize="11" fontWeight={x.ativo ? 700 : 400} fill={x.ativo ? '#0f172a' : TEXTO}>{x.rotulo}</text>
             </g>
           );
         })}
