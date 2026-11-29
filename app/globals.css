@@ -24,6 +24,60 @@ body {
   }
 }
 
+/* ---------- barra do alto com a assinatura do sistema ---------- */
+/* --altura-topo é o espaço que a barra ocupa: zero no celular e na impressão.
+   Telas de altura cheia descontam esse valor. */
+:root { --altura-topo: 0px; }
+.barra-titulo { display: none; }
+
+@media screen and (min-width: 768px) {
+  :root { --altura-topo: 32px; }
+  .barra-titulo {
+    display: flex; align-items: center; justify-content: center;
+    position: fixed; top: 0; left: 0; right: 0; height: var(--altura-topo);
+    z-index: 200; overflow: hidden; background: #0f172a; user-select: none;
+  }
+  /* no navegador o nome já aparece na aba ou no título da janela */
+  .barra-titulo-nome { display: none; }
+  .barra-titulo-frase {
+    margin: 0; padding: 0 12px; font-size: 13px; color: #e2e8f0;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .barra-titulo-frase strong { font-weight: 600; color: #fb923c; }
+
+  body { padding-top: var(--altura-topo); }
+  body .min-h-screen { min-height: calc(100vh - var(--altura-topo)); }
+  /* janelas e painéis que cobrem a tela começam abaixo da barra */
+  body .fixed.inset-0, body .fixed.top-0 { top: var(--altura-topo); }
+  body .fixed.top-0.h-full { height: calc(100% - var(--altura-topo)); }
+}
+
+/* aplicativo instalado com a barra da janela liberada para o sistema (window-controls-overlay) */
+@media screen and (display-mode: window-controls-overlay) {
+  :root { --altura-topo: env(titlebar-area-height, 32px); }
+  .barra-titulo { -webkit-app-region: drag; app-region: drag; }
+  .barra-titulo-nome {
+    display: flex; align-items: center; gap: 8px;
+    position: absolute; left: calc(env(titlebar-area-x, 0px) + 10px);
+    font-size: 12px; color: #94a3b8;
+  }
+  .barra-titulo-nome img { border-radius: 4px; }
+  /* a folga igual dos dois lados mantém a frase no centro, longe do nome e dos botões da janela */
+  .barra-titulo-frase { max-width: calc(100% - 340px); }
+}
+
+/* janela estreita: sem espaço para a frase, fica só o nome */
+@media screen and (display-mode: window-controls-overlay) and (max-width: 767px) {
+  .barra-titulo {
+    display: flex; align-items: center; position: fixed; top: 0; left: 0; right: 0;
+    height: var(--altura-topo); z-index: 200; background: #0f172a;
+  }
+  .barra-titulo-frase { display: none; }
+  body { padding-top: var(--altura-topo); }
+  body .min-h-screen { min-height: calc(100vh - var(--altura-topo)); }
+  body .fixed.inset-0, body .fixed.top-0 { top: var(--altura-topo); }
+}
+
 /* ---------- celular (Android e iPhone) ---------- */
 html { -webkit-text-size-adjust: 100%; }
 

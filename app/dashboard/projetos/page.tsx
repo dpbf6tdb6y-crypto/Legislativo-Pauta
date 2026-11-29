@@ -4,7 +4,7 @@ import AvisoNoTopo from './AvisoNoTopo';
 
 export default function PaginaProjetos() {
   return (
-    <div className="-mx-3 sm:-mx-5 -mt-3 flex flex-col h-[calc(100dvh-3.5rem)] md:h-[calc(100dvh-2.875rem)] min-h-[480px]">
+    <div className="-mx-3 sm:-mx-5 -mt-3 flex flex-col h-[calc(100dvh-3.5rem-var(--altura-topo))] md:h-[calc(100dvh-2.875rem-var(--altura-topo))] min-h-[480px]">
       <AvisoNoTopo />
       {/* O protótipo roda isolado, e o sistema não vê o mouse dentro dele. Enquanto o mouse está no menu lateral,
           o quadro não captura o mouse: assim o menu percebe a saída e se fecha. */}
