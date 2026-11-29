@@ -114,6 +114,14 @@
   .apresentacao #lateral, .apresentacao [data-oculta-apresentacao] { display: none !important; }
   .apresentacao #area { padding-left: 0 !important; }
   .apresentacao #conteudo { zoom: 1.12; }
+  /* Ajuda dos indicadores: botão "?" que abre um quadro explicando */
+  .ajuda-kpi { display: inline-grid; place-items: center; width: 22px; height: 22px; margin-left: 4px; border-radius: 50%; border: 1px solid #146484; background: #fff; color: #146484; font-size: 12px; font-weight: 700; cursor: help; vertical-align: middle; }
+  .ajuda-kpi:hover, .ajuda-kpi[aria-expanded="true"] { background: #146484; color: #fff; }
+  #quadro-ajuda { position: fixed; z-index: 80; box-sizing: border-box; width: min(380px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow-y: auto; background: #fff; color: #1C2530; border: 1px solid #C3CBD6; border-top: 4px solid #146484; border-radius: 3px; box-shadow: 0 10px 30px rgba(11,58,76,.25); padding: 12px 14px; font-size: 13px; line-height: 1.5; font-weight: 400; text-align: left; white-space: normal; }
+  #quadro-ajuda > strong { display: block; color: #0B3A4C; font-size: 14px; }
+  #quadro-ajuda p { margin: 8px 0 0; }
+  #quadro-ajuda .neste { background: #ECF8FD; border-radius: 3px; padding: 6px 8px; }
+  #quadro-ajuda .nota { color: #586373; font-size: 11.5px; }
   /* Menu lateral solto: fica uma faixa fina e abre quando o mouse chega perto */
   #fixar-menu { position: absolute; top: 10px; right: 8px; z-index: 5; width: 28px; height: 28px; display: none; align-items: center; justify-content: center; border: 1px solid #7C8796; border-radius: 3px; background: #fff; color: #0F4C64; cursor: pointer; }
   #fixar-menu[aria-pressed="true"] { background: #146484; border-color: #146484; color: #fff; }
@@ -1154,8 +1162,37 @@ const abaIndicadores = p => {
     ['Dias desde a última atualização', 'Tempestividade do registro', diasSemAtu(p), `≤ ${CONFIG.diasSemAtualizacao} dias`, !semAtualizacao(p), [9, 14, 7, 12, 8, diasSemAtu(p)]],
     ['Percentual geral', '60% físico + 25% financeiro + 15% marcos', percentualGeral(p) + '%', 'Acompanhar tendência', null, serie(percentualGeral(p), -3.5).map(v => Math.max(0, v))]
   ];
+  const feitosDevidos = devidos.filter(m => m.estado === 'feito').length, feitos = ms.filter(m => m.estado === 'feito').length;
+  const planejado = planejadoEm(p, HOJE), aderencia = p.liqP - p.fisico, mesesTotais = (p.prazo - p.inicio) / (DIA * 30.4);
+  const ajudas = [
+    { oque: 'Mostra se a obra ou o serviço está no ritmo planejado para hoje.',
+      conta: 'O quanto foi feito (físico realizado) dividido pelo quanto já deveria estar feito (físico planejado). O planejado começa devagar, acelera no meio e desacelera no fim.',
+      ler: '1,00 é exatamente em dia. Abaixo de 1,00 está atrás do planejado; acima, adiantado. A meta é 0,95 ou mais.',
+      aqui: p.status === 'con' ? 'Projeto concluído: o índice é 1,00.' : `Feito: ${fNum(p.fisico)}%. Previsto para hoje: cerca de ${fNum(planejado)}%. Resultado: ${fNum(idp, 2)}.` },
+    { oque: 'Marcos são as etapas importantes do projeto. Mostra quantas das que já venceram foram concluídas.',
+      conta: 'Marcos com data vencida que estão concluídos, divididos por todos os marcos com data vencida. Não verifica se foram concluídos dentro do prazo. Se nenhum venceu, vale 100%.',
+      ler: 'A meta é 90% ou mais.',
+      aqui: devidos.length ? `${feitosDevidos} de ${devidos.length} marcos vencidos estão concluídos.` : 'Nenhum marco venceu ainda.' },
+    { oque: 'Quanto da obra ou do serviço foi feito, em média, a cada mês. "p.p." quer dizer pontos percentuais.',
+      conta: 'O percentual feito dividido pelos meses desde o início (até hoje ou até o prazo final). A referência é 100% dividido por todos os meses do projeto.',
+      ler: 'Atenção: o selo "Na meta" ou "Fora da meta" desta linha não compara com a referência. Ele segue o índice de prazo (primeira linha): na meta quando é 0,95 ou mais, ou quando o projeto está concluído.',
+      aqui: `${fNum(p.fisico)}% em cerca de ${fNum(meses, 1)} meses dá ${fNum(p.fisico / meses, 1)} ponto por mês. Referência: ${fNum(100 / mesesTotais, 1)}.` },
+    { oque: 'Compara a despesa reconhecida (liquidada) com o que foi feito. Liquidar é confirmar que o serviço ou a entrega aconteceu, antes de pagar.',
+      conta: 'Percentual liquidado menos percentual físico feito.',
+      ler: 'Perto de zero, os dois andam juntos. Positivo: o liquidado está à frente da obra e vale conferir as medições. Negativo: há mais obra feita do que despesa liquidada. A faixa da meta é de −8 a +3.',
+      aqui: `Liquidado: ${fNum(p.liqP)}%. Feito: ${fNum(p.fisico)}%. Diferença: ${fNum(aderencia)} ponto(s).` },
+    { oque: 'Há quantos dias o projeto não recebe uma atualização. Mostra se a informação está recente.',
+      conta: 'Dias entre a última atualização registrada e a data de referência do painel.',
+      ler: `A meta é no máximo ${CONFIG.diasSemAtualizacao} dias. Projeto concluído não é cobrado.`,
+      aqui: `Última atualização há ${diasSemAtu(p)} dia(s).` },
+    { oque: 'Uma nota única que junta obra, pagamento e marcos, para acompanhar a evolução do projeto.',
+      conta: '60% do físico feito, mais 25% do percentual pago, mais 15% dos marcos concluídos (sobre todos os marcos do projeto).',
+      ler: 'É só informativo: não tem meta. Não é o percentual da obra pronta.',
+      aqui: `Físico ${fNum(p.fisico)}%, pago ${fNum(p.pagP)}%, marcos ${feitos} de ${ms.length}. Resultado: ${percentualGeral(p)}%.` }
+  ];
+  const quadroAjuda = (titulo, a) => `<strong>${titulo}</strong><p><b>O que é:</b> ${a.oque}</p><p><b>Como é calculado:</b> ${a.conta}</p><p><b>Como ler:</b> ${a.ler}</p><p class="neste"><b>Neste projeto:</b> ${a.aqui}</p><p class="nota">Nesta demonstração, a linha dos últimos 6 meses é só ilustrativa: não vem de um histórico gravado.</p>`;
   return painel('KPIs do Projeto', tabela([
-    { t: 'Indicador', f: x => `<span class="font-semibold">${x[0]}</span><span class="block text-[12px] text-ink-3">${x[1]}</span>` },
+    { t: 'Indicador', f: x => `<span class="font-semibold">${x[0]}</span> <button type="button" class="ajuda-kpi" data-ajuda="${esc(quadroAjuda(x[0], ajudas[k.indexOf(x)]))}" aria-label="O que é: ${x[0]}" aria-expanded="false">?</button><span class="block text-[12px] text-ink-3">${x[1]}</span>` },
     { t: 'Valor atual', num: true, f: x => `<span class="font-cond text-[19px] font-semibold text-navy-950">${x[2]}</span>` },
     { t: 'Meta', f: x => x[3] },
     { t: 'Últimos 6 meses', f: x => minigrafico(x[5], `Tendência de ${x[0]}: de ${fNum(x[5][0], 1)} para ${fNum(x[5][5], 1)}`) },
@@ -3036,6 +3073,48 @@ if (typeof MutationObserver === 'function' && typeof document.getElementById ===
     if (window.parent !== window) window.parent.postMessage({ segovMenuPronto: true }, '*');
   }
 }, 0);
+
+if (typeof MutationObserver === 'function' && typeof document.addEventListener === 'function') {
+  let quadro = null, botao = null, espera = 0, preso = false;
+  const fechar = () => {
+    clearTimeout(espera);
+    if (botao) botao.setAttribute('aria-expanded', 'false');
+    if (quadro) quadro.remove();
+    quadro = botao = null; preso = false;
+  };
+  const fecharJa = () => { clearTimeout(espera); espera = setTimeout(fechar, 200); };
+  const abrir = b => {
+    clearTimeout(espera);
+    if (botao === b) return;
+    fechar();
+    botao = b; b.setAttribute('aria-expanded', 'true');
+    quadro = document.createElement('div');
+    quadro.id = 'quadro-ajuda'; quadro.setAttribute('role', 'tooltip');
+    quadro.innerHTML = b.getAttribute('data-ajuda'); // texto montado pela própria página
+    document.body.appendChild(quadro);
+    b.setAttribute('aria-describedby', 'quadro-ajuda');
+    const r = b.getBoundingClientRect(), q = quadro.getBoundingClientRect();
+    let x = r.right + 10, y = r.top - 10;
+    if (x + q.width > innerWidth - 8) x = Math.max(8, innerWidth - q.width - 8);
+    if (y + q.height > innerHeight - 8) y = Math.max(8, innerHeight - q.height - 8);
+    quadro.style.left = x + 'px'; quadro.style.top = Math.max(8, y) + 'px';
+    quadro.addEventListener('mouseenter', () => clearTimeout(espera));
+    quadro.addEventListener('mouseleave', () => { if (!preso) fecharJa(); });
+  };
+  const alvo = e => e.target && e.target.closest ? e.target.closest('.ajuda-kpi') : null;
+  document.addEventListener('mouseover', e => { const b = alvo(e); if (b) abrir(b); });
+  document.addEventListener('mouseout', e => { if (alvo(e) && !preso) fecharJa(); });
+  document.addEventListener('focusin', e => { const b = alvo(e); if (b) abrir(b); });
+  document.addEventListener('focusout', e => { if (alvo(e) && !preso) fecharJa(); });
+  document.addEventListener('click', e => {
+    const b = alvo(e);
+    if (b) { if (botao === b && preso) fechar(); else { abrir(b); preso = true; } return; }
+    if (quadro && !quadro.contains(e.target)) fechar();
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') fechar(); });
+  addEventListener('scroll', e => { if (quadro && !(e.target === quadro)) fechar(); }, true);
+  addEventListener('hashchange', fechar);
+}
 
 iniciar();
 
