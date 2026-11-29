@@ -1,5 +1,5 @@
-// Barra do alto com a assinatura do sistema no centro. No aplicativo instalado (Chrome/Edge no computador) ela
-// ocupa a própria barra da janela; no navegador comum vira uma faixa fina no topo. As regras ficam em globals.css.
+// Assinatura do sistema no centro da barra da janela do aplicativo instalado (Chrome/Edge no computador).
+// Fora desse modo não aparece. As regras ficam em globals.css.
 export default function BarraTitulo() {
   return (
     <div className="barra-titulo">
