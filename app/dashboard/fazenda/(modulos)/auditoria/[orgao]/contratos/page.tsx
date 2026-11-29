@@ -34,7 +34,7 @@ export default async function ContratosDaSecretaria({ params, searchParams }: { 
           ['Liquidado', brlCurto(r.totais.liquidado), 'entregue e atestado', ''],
           ['Pago', brlCurto(r.totais.pago), `${brlCurto(r.totais.liquidado - r.totais.pago)} liquidado e não pago`, ''],
         ] as const).map(([t, v, sub, c]) => (
-          <div key={t} className="cartao"><div className="text-xs text-slate-500">{t}</div><div className={`text-2xl font-bold ${c}`}>{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
+          <div key={t} className="cartao text-center"><div className="text-xs text-slate-500">{t}</div><div className={`text-2xl font-bold ${c}`}>{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
         ))}
       </div>
 

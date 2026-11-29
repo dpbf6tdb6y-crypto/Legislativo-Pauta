@@ -28,15 +28,15 @@ const LINK = 'inline-flex min-h-11 items-center text-sm font-semibold text-[#146
 
 export function Cabecalho({ nome, cargo, agora, confianca }: { nome: string; cargo: string; agora: Date; confianca: ConfiancaHoje }) {
   return (
-    <header className="rounded-xl bg-[#0B3A4C] p-4 text-white sm:p-5">
+    <header className="rounded-xl border border-[#D3EFFA] bg-[#ECF8FD] p-4 text-[#0B3A4C] sm:p-5">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="mr-auto min-w-0 break-words text-xl font-bold sm:text-2xl">{saudacao(agora)}, {nome}.</h1>
         <div className="flex items-center gap-2">
-          <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#146484] text-sm font-bold">{iniciais(nome)}</span>
-          <span className="text-sm leading-tight"><b className="block">{nome}</b><span className="text-sky-100">{cargo}</span></span>
+          <span aria-hidden="true" className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-[#146484] text-sm font-bold text-white">{iniciais(nome)}</span>
+          <span className="text-sm leading-tight"><b className="block">{nome}</b><span className="text-slate-600">{cargo}</span></span>
         </div>
       </div>
-      <p className="mt-2 text-sm text-sky-100">
+      <p className="mt-2 text-sm text-slate-700">
         {dataPorExtenso(agora)} · Portal até {confianca.portalAte} · relatórios oficiais até {confianca.relatoriosAte}
       </p>
       <details className="mt-2">
@@ -58,7 +58,7 @@ export function BlocoResumo({ frase, atalhos }: { frase: string; atalhos: { rotu
       <ul className="mt-3 grid grid-cols-2 gap-2 lg:grid-cols-4">
         {atalhos.map((a) => (
           <li key={a.rotulo}>
-            <a href={a.href} className="flex h-full min-h-11 flex-col rounded-lg border border-slate-200 p-3 hover:border-[#146484] hover:bg-sky-50">
+            <a href={a.href} className="flex h-full min-h-11 flex-col items-center text-center rounded-lg border border-slate-200 p-3 hover:border-[#146484] hover:bg-sky-50">
               <span className="text-[11px] font-bold uppercase tracking-wide text-slate-600">{a.rotulo}</span>
               <span className="text-2xl font-bold text-[#0B3A4C]">{a.valor}</span>
               {a.detalhe && <span className="text-xs text-slate-600">{a.detalhe}</span>}

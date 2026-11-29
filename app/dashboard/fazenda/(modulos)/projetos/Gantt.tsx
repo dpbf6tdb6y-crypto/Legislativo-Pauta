@@ -86,7 +86,7 @@ export default function Gantt({ escala, grupos, mostrarEtapas, hoje }: { escala:
                     const corE = vencida ? 'bg-red-500' : COR_ETAPA[e.status];
                     return (
                       <div key={e.id} className="grid grid-cols-[18rem_1fr] border-b border-slate-50">
-                        <div className="pl-7 pr-2 py-0.5 text-xs text-slate-600 truncate" title={e.titulo}>{e.marco ? '◆' : '▸'} {e.titulo}</div>
+                        <div className="pl-7 pr-2 py-0.5 text-xs text-slate-600 truncate" title={`${e.ordem}. ${e.titulo}`}><b className="tabular-nums">{e.ordem}.</b> {e.marco ? '◆ ' : ''}{e.titulo}</div>
                         <div className="relative h-5">
                           <Grade escala={escala} />
                           {b && <div className={`absolute top-1.5 h-2 rounded ${corE}`} style={{ left: `${b.esquerdaPct}%`, width: `${b.larguraPct}%` }} title={`${e.titulo} · ${fmtData(e.inicioPrevisto)} → ${fmtData(e.fimPrevisto)}`} />}

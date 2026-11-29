@@ -48,7 +48,7 @@ export default async function MinhaSecretaria() {
           ['Liquidado e não pago', brlCurto(f.liquidadoNaoPago), 'entregue, ainda sem pagamento'],
           ['Vencem de hoje a 90 dias', String(f.vencendo.length), 'contratos'],
         ] as const).map(([r, v, sub]) => (
-          <div key={r} className="cartao"><div className="text-xs text-slate-500">{r}</div><div className="text-2xl font-bold">{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
+          <div key={r} className="cartao text-center"><div className="text-xs text-slate-500">{r}</div><div className="text-2xl font-bold">{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
         ))}
       </div>
 

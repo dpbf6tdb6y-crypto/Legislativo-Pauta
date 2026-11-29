@@ -30,8 +30,10 @@ export default async function LayoutModulos({ children }: { children: ReactNode 
     .map((f) => `${f.nome.replace(' (SICONFI)', '')} ${dataCurta(f.baixadoEm!)}`).join(' · ');
 
   return (
-    <div className="max-w-[1800px] mx-auto">
-      <div className="bg-white border border-slate-200 rounded-xl mb-4 overflow-hidden print:hidden">
+    <MenuCompliance grupos={gruposDoPerfil(s.perfil, s.master)}>
+      {/* fonte das telas de Governança */}
+      <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" />
+      <div className="bg-white border border-[#DDE2E9] rounded-[3px] mb-3 overflow-hidden print:hidden empty:hidden">
         {/* detalhes da coleta só para o administrador; os demais veem a data. Na tela Hoje, o cabeçalho próprio substitui a faixa. */}
         <ForaDaHoje>
           <div className={`text-xs px-4 py-1.5 ${veTecnico(s.perfil) ? cor : 'bg-slate-50 text-slate-700'}`}>
@@ -43,9 +45,8 @@ export default async function LayoutModulos({ children }: { children: ReactNode 
                 : <>Dados do portal de <b>{dataCurta(desp)}</b>{(velha || ultima?.status !== 'ok') && <> · veja o selo de confiança na tela Hoje</>}</>}
           </div>
         </ForaDaHoje>
-        <MenuCompliance grupos={gruposDoPerfil(s.perfil, s.master)} />
       </div>
       {children}
-    </div>
+    </MenuCompliance>
   );
 }

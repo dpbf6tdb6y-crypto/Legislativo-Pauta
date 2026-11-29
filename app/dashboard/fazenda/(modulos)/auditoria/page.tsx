@@ -30,7 +30,7 @@ export default async function Auditoria() {
           ['Vencem em 7 dias', v.total.venceEmBreve, v.total.venceEmBreve ? 'text-amber-700' : ''],
           ['Respondidos, falta validar', v.total.respondidos, v.total.respondidos ? 'text-sky-800' : ''],
         ] as const).map(([r, n, c]) => (
-          <div key={r} className="cartao"><div className="text-xs text-slate-500">{r}</div><div className={`text-3xl font-bold ${c}`}>{n}</div></div>
+          <div key={r} className="cartao text-center"><div className="text-xs text-slate-500">{r}</div><div className={`text-3xl font-bold ${c}`}>{n}</div></div>
         ))}
       </div>
 

@@ -57,7 +57,7 @@ export default async function FichaSecretaria({ params, searchParams }: { params
           ['Restos a pagar pendentes', brlCurto(f.rpPendente), `de anos anteriores, no exercício ${f.ano}`, ''],
           ['Vencem de hoje a 90 dias', String(f.vencendo.length), `contratos (de ${f.contratosVinculados} ligados com certeza alta)`, f.vencendo.length ? 'text-amber-700' : ''],
         ] as const).map(([r, v, sub, c]) => (
-          <div key={r} className="cartao" title={r}><div className="text-xs text-slate-500">{r}</div><div className={`text-2xl font-bold ${c}`}>{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
+          <div key={r} className="cartao text-center" title={r}><div className="text-xs text-slate-500">{r}</div><div className={`text-2xl font-bold ${c}`}>{v}</div><div className="text-xs text-slate-500">{sub}</div></div>
         ))}
       </div>
 

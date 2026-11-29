@@ -39,7 +39,7 @@ export default async function SalaDeSituacao() {
 
       <dl className="grid gap-3 grid-cols-2 md:grid-cols-3 xl:grid-cols-6">
         {quadro.map(([rotulo, valor, nota, cor]) => (
-          <div key={rotulo} className="cartao">
+          <div key={rotulo} className="cartao text-center">
             <dt className="text-xs text-slate-500">{rotulo}</dt>
             <dd><div className={`text-2xl font-bold ${cor}`}>{valor}</div><div className="text-xs text-slate-500">{nota}</div></dd>
           </div>

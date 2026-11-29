@@ -43,7 +43,7 @@ export default async function Projetos({ searchParams }: { searchParams: ParamsC
           ['Alertas', String(nAlertas), 'gasto, riscos e metas', nAlertas ? 'text-red-700' : '', '?alerta=1'],
         ] as const).map(([r, n, sub, c, href]) => {
           const corpo = <><div className="text-xs text-slate-500">{r}</div><div className={`text-2xl font-bold ${c}`}>{n}</div><div className="text-xs text-slate-500">{sub}</div></>;
-          return href ? <Link key={r} href={href} className="cartao hover:bg-slate-50">{corpo}</Link> : <div key={r} className="cartao">{corpo}</div>;
+          return href ? <Link key={r} href={href} className="cartao text-center hover:bg-slate-50">{corpo}</Link> : <div key={r} className="cartao text-center">{corpo}</div>;
         })}
       </div>
 

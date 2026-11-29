@@ -65,6 +65,14 @@ body {
   .barra-titulo-frase { display: none; }
 }
 
+/* ---------- Compliance no modelo das telas de Governança: fonte, tons de azul e cantos retos ---------- */
+.compliance { font-family: 'IBM Plex Sans', system-ui, sans-serif; color: #1C2530; background: #F3F5F9; }
+.compliance .cartao, .compliance .rounded-xl, .compliance .rounded-lg { border-radius: 3px; }
+.compliance .cartao { border-color: #DDE2E9; }
+.compliance h1.text-lg { color: #0B3A4C; font-size: 1.4rem; }
+.compliance .btn { background: #146484; border-radius: 3px; }
+.compliance .btn-sec, .compliance .campo { border-radius: 3px; }
+
 /* ---------- celular (Android e iPhone) ---------- */
 html { -webkit-text-size-adjust: 100%; }
 

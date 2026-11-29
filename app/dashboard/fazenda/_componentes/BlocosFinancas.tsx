@@ -15,12 +15,12 @@ const abs = (v: bigint) => (v < Z ? -v : v);
 export function Numero({ titulo, valor, detalhe, selo, href, tom }: { titulo: string; valor: string; detalhe?: ReactNode; selo?: ReactNode; href?: string; tom?: 'alerta' | 'bom' }) {
   const corpo = (
     <>
-      <div className="flex items-start justify-between gap-2 text-xs text-slate-500"><span>{titulo}</span>{selo}</div>
+      <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-slate-500"><span>{titulo}</span>{selo}</div>
       <div className={`text-2xl font-bold mt-1 ${tom === 'alerta' ? 'text-amber-800' : tom === 'bom' ? 'text-emerald-800' : 'text-slate-900'}`}>{valor}</div>
       {detalhe && <div className="text-xs text-slate-600 mt-1 leading-snug">{detalhe}</div>}
     </>
   );
-  return href ? <Link href={href} className="cartao block hover:border-emerald-400">{corpo}</Link> : <div className="cartao">{corpo}</div>;
+  return href ? <Link href={href} className="cartao block text-center hover:border-emerald-400">{corpo}</Link> : <div className="cartao text-center">{corpo}</div>;
 }
 
 /** Barras horizontais de uma série, ordenadas por quem chamou. */
