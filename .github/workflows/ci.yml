@@ -80,6 +80,33 @@ jobs:
         working-directory: scripts/fazenda-atualizador
         run: python -m unittest discover -s tests -v
 
+  # Publicação na VPS: só em push na main, só com os dois trabalhos acima aprovados, e só depois de ligada
+  # (variável PUBLICAR_AUTOMATICO = sim). O que roda no servidor é scripts/deploy/publicar.sh.
+  # Como configurar: scripts/deploy/LEIA-ME.md
+  publicar:
+    needs: [test, coletor]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PUBLICAR_AUTOMATICO == 'sim'
+    runs-on: ubuntu-latest
+    environment: producao
+    permissions: {}
+    timeout-minutes: 45
+    concurrency:
+      group: publicar-producao
+      cancel-in-progress: false
+    steps:
+      - name: Publicar na VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USUARIO: ${{ secrets.VPS_USUARIO }}
+          VPS_CHAVE: ${{ secrets.VPS_CHAVE }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$VPS_CHAVE" > ~/.ssh/publicar)
+          printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          ssh -i ~/.ssh/publicar -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes \
+            -o ServerAliveInterval=30 -o ServerAliveCountMax=10 "$VPS_USUARIO@$VPS_HOST" "$GITHUB_SHA"
+
   # A imagem do coletor da Gestão $$$ monta e o navegador abre (o mesmo que roda no servidor às 02:30).
   coletor:
     runs-on: ubuntu-latest
