@@ -45,8 +45,6 @@ body {
     font-size: 12px; color: #94a3b8;
   }
   .barra-titulo-nome img { border-radius: 4px; }
-  /* a frase já está na linha azul: não repete na faixa branca */
-  @media (min-width: 768px) { .frase-cabecalho { display: none !important; } }
   /* discreta; o destaque usa o verde-água da logomarca da Prefeitura de Nova Lima.
      A folga igual dos dois lados mantém a frase no centro, longe do nome e dos botões da janela */
   .barra-titulo-frase {

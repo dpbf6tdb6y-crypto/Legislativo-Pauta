@@ -5,7 +5,7 @@ import BarraTitulo from "./components/BarraTitulo";
 
 export const metadata: Metadata = {
   title: "SEGOV.TECH",
-  description: "SEGOV.TECH — Gestão de pautas e proposições legislativas",
+  description: "Inteligência Pública - Decisões baseadas em dados, entregas dentro da lei.",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "SEGOV.TECH", statusBarStyle: "black-translucent" },

@@ -9,7 +9,6 @@ import AprovacaoRelatorioListener from "./_components/AprovacaoRelatorioListener
 import SomenteLeitura from "./_components/SomenteLeitura";
 import { acessoDoMenu, menuDaRota, rotaDeCadastro, rotaDeEdicao } from "@/lib/acessos";
 import ConfigGate from "./_components/ConfigGate";
-import FraseCabecalho from "./_components/FraseCabecalho";
 
 const navItems = [
   { href: "/dashboard", chave: "dashboard", label: "Dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -137,6 +136,8 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   // sem acesso ao menu, ou tela de cadastro (novo/importar) para quem só visualiza
   const semAcesso = (emConfiguracoes && !podeConfiguracoes) || (!!acessoAtual && (!acessoAtual.ver || (!acessoAtual.cad && (rotaDeCadastro(pathname) || rotaDeEdicao(pathname)))));
   const somenteLeitura = !!acessoAtual && acessoAtual.ver && !acessoAtual.cad;
+  // Compliance: o botão Atualizar fica na linha dos menus (MenuCompliance); a faixa branca só volta se a página a usar
+  const semFaixa = pathname.startsWith("/dashboard/fazenda") && !semAcesso && !leftContent && !rightContent;
 
   return (
     <div className="flex h-[calc(100dvh-var(--altura-topo))] bg-gray-100 overflow-hidden">
@@ -369,15 +370,13 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
 
       {/* Conteúdo principal */}
       <div className="flex-1 flex flex-col overflow-auto">
-        <header className="bg-white shadow-sm px-3 sm:px-5 py-2 flex items-center justify-between flex-shrink-0 sticky top-0 z-40 will-change-transform">
+        <header className={`bg-white shadow-sm px-3 sm:px-5 py-2 flex items-center justify-between flex-shrink-0 sticky top-0 z-40 will-change-transform ${semFaixa ? "md:hidden" : ""}`}>
           <button onClick={() => setMenuMovel(true)} aria-label="Abrir menu"
             className="md:hidden mr-2 p-2 -ml-1 rounded-lg text-gray-600 hover:bg-gray-100 flex-shrink-0">
             <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
             </svg>
           </button>
-          {/* assinatura no meio, só quando a página não usa a faixa */}
-          {!leftContent && !rightContent && !hideAtualizar && <FraseCabecalho />}
           <TopbarLeft />
           <TopbarRight />
           {/* Escondido quando a própria página já tem seu botão equivalente

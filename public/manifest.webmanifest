@@ -1,7 +1,7 @@
 {
   "name": "SEGOV.TECH",
   "short_name": "SEGOV.TECH",
-  "description": "Gestão de pautas, proposições e controles da gestão",
+  "description": "Inteligência Pública - Decisões baseadas em dados, entregas dentro da lei.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",

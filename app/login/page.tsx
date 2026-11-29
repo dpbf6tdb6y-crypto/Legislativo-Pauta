@@ -53,7 +53,8 @@ export default function LoginPage() {
           <h1 className="text-4xl font-bold mb-2 text-white tracking-tight">SEGOV<span style={{ color: "#f97316" }}>.TECH</span></h1>
           <div className="w-14 h-0.5 mx-auto mt-5 mb-6 rounded"
             style={{ background: "linear-gradient(90deg, #f97316, #a855f7)" }} />
-          <p className="text-base opacity-70 font-light tracking-wide">Sistema de Gestão de Pautas</p>
+          <p className="text-xl font-semibold tracking-wide text-[#5CBCB4]">Inteligência Pública</p>
+          <p className="text-base opacity-70 font-light tracking-wide mt-1">Decisões baseadas em dados, entregas dentro da lei.</p>
           <p className="text-sm opacity-40 mt-2 tracking-wider uppercase text-xs">Em compromisso com o cidadão</p>
         </div>
       </div>
@@ -75,8 +76,7 @@ export default function LoginPage() {
           </div>
 
           <div className="bg-white rounded-2xl shadow-lg p-8">
-            <h2 className="text-2xl font-bold text-gray-800 mb-1">Entrar</h2>
-            <p className="text-gray-400 text-sm mb-6">Sistema de Gestão de Pautas</p>
+            <h2 className="text-2xl font-bold text-gray-800 mb-6">Entrar</h2>
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div>

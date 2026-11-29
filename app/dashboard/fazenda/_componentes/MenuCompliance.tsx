@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useTopbar } from '@/contexts/topbar';
 import type { GrupoMenu, ItemMenu } from '@/lib/financas/menu';
 
 const casa = (rota: string, caminho: string) => caminho === rota || caminho.startsWith(`${rota}/`);
@@ -9,6 +10,7 @@ const doItem = (i: ItemMenu, caminho: string) => [i.href, ...(i.rotas ?? [])].so
 /** No modelo do painel anterior: logo da prefeitura, áreas em pílulas (a aberta em rosa) e, abaixo, as opções da área em abas sublinhadas. */
 export default function MenuCompliance({ grupos }: { grupos: GrupoMenu[] }) {
   const caminho = usePathname();
+  const { hideAtualizar } = useTopbar();
   const aberto = grupos.find((g) => g.itens.some((i) => doItem(i, caminho)));
   return (
     <nav aria-label="Compliance">
@@ -28,6 +30,16 @@ export default function MenuCompliance({ grupos }: { grupos: GrupoMenu[] }) {
             );
           })}
         </ul>
+        {/* no computador; no celular o botão continua na faixa do alto */}
+        {!hideAtualizar && (
+          <button type="button" onClick={() => window.location.reload()} title="Atualizar sistema"
+            className="hidden md:inline-flex ml-auto items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium border border-gray-200 text-gray-600 hover:bg-gray-50 hover:border-gray-300 transition">
+            <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+            </svg>
+            Atualizar
+          </button>
+        )}
       </div>
       {aberto && aberto.itens.length > 1 && (
         <ul className="flex flex-wrap gap-5 px-6 border-t border-slate-100">
