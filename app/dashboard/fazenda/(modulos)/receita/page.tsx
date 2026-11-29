@@ -97,7 +97,7 @@ export default async function Receita({ searchParams }: { searchParams: { ano?: 
 
       <section className="cartao">
         <h2 className="font-semibold">Todas as contas · {bloco.nome.toLowerCase()} ({folhas.length})</h2>
-        <p className="text-xs text-slate-500 mb-1">Da maior para a menor arrecadação. O percentual é o peso da conta no total de {bloco.nome.toLowerCase()}; o comprimento da barra compara com a maior conta da lista. A seta mostra o nome da conta.</p>
+        <p className="text-xs text-slate-500 mb-1">Da maior para a menor arrecadação. O percentual é o peso da conta no total de {bloco.nome.toLowerCase()}; o comprimento da barra compara com a maior conta da lista. O número antes da sigla é a posição na lista. A seta mostra o nome da conta.</p>
         <TabelaContas key={`${ano}-${mes}-${bloco.k}`} cor={COR_SERIE[0]} rotuloTotal={`Total de ${bloco.nome.toLowerCase()}`} total={brlCurto(total)}
           linhas={folhas.map((f, i) => ({
             cod: f.contaCod, nome: f.nome, sigla: siglas[i],

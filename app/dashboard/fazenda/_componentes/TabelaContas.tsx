@@ -37,7 +37,8 @@ export default function TabelaContas({ linhas, cor, rotuloTotal, total }: { linh
           <span className="font-semibold text-[#0F4C64]">Sigla</span>
           <span className="text-right">Previsto atual</span><span className="text-right">Arrecadado</span><span className="text-right">% previsto</span><span>Peso na categoria</span><span>Vinculação</span>
         </div>
-        {linhas.map((l) => {
+        {/* o número é a posição na lista, que vem da maior para a menor arrecadação */}
+        {linhas.map((l, posicao) => {
           const aberta = !l.sigla || abertas.has(l.cod);
           return (
             <div key={l.cod} className="grid items-center gap-x-3 border-b border-slate-100 py-1 hover:bg-slate-50" style={colunas} title={`${l.cod} · ${l.nome}`}>
@@ -49,7 +50,7 @@ export default function TabelaContas({ linhas, cor, rotuloTotal, total }: { linh
                 ) : <span className="font-mono text-slate-500 pl-4">{l.cod}</span>}
                 {aberta && <span className="block pl-4 break-words">{l.nome}</span>}
               </span>
-              <span className="min-w-0 break-words font-semibold text-[#0B3A4C]">{l.sigla ?? '—'}</span>
+              <span className="min-w-0 break-words font-semibold text-[#0B3A4C]"><span className="tabular-nums">{posicao + 1}</span> - {l.sigla ?? '—'}</span>
               <span className="text-right tabular-nums whitespace-nowrap">{l.previsto}</span>
               <span className="text-right tabular-nums whitespace-nowrap font-semibold">{l.arrecadado}</span>
               <span className="text-right tabular-nums whitespace-nowrap">{l.pctPrevisto}</span>
