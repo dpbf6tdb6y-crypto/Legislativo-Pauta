@@ -63,7 +63,7 @@ export default async function Despesas({ searchParams }: { searchParams: { ano?:
       <section className="cartao overflow-x-auto">
         <h2 className="font-semibold mb-1">Por secretaria</h2>
         <p className="text-xs text-slate-500 mb-2">{mes === 0 ? 'Acumulado do ano.' : 'Movimento do mês. O empenhado do mês já desconta anulações e pode ficar negativo.'}</p>
-        <table className="tabela text-xs [&_th]:whitespace-nowrap [&_th]:text-[10px] [&_th]:px-1.5 [&_td]:whitespace-nowrap [&_td]:px-1.5 [&_td]:py-1">
+        <table className="tabela !text-xs [&_th]:whitespace-nowrap [&_th]:px-1.5 [&_td]:whitespace-nowrap [&_td]:px-1.5 [&_td]:py-1">
           <thead><tr><th>Secretaria</th><th className="n">Dotação inicial</th><th className="n">Dotação atual</th><th className="n">Empenhado</th><th className="n">Liquidado</th><th className="n">Pago</th>{mes === 0 && <th className="n">Variação sobre a LOA</th>}{mes === 0 && <th className="n">Saldo da dotação</th>}{mes === 0 && <th className="n">% empenhado</th>}</tr></thead>
           <tbody>
             {orgaos.map((o) => (
@@ -87,7 +87,7 @@ export default async function Despesas({ searchParams }: { searchParams: { ano?:
         {!naturezas.length ? <p className="text-sm text-slate-500">Aguardando a primeira coleta do relatório por natureza.</p> : (
           <>
             <BarraPartes rotulo="Empenhado por categoria" partes={partesObrigatorias(naturezas).map((p) => ({ nome: p.nome, valor: p.valor }))} />
-            <table className="tabela mt-3">
+            <table className="tabela !text-xs mt-3">
               <thead><tr><th>Natureza</th><th>Tipo</th><th className="n">Dotação atual</th><th className="n">Empenhado</th><th className="n">Liquidado</th><th className="n">Pago</th><th>Base legal</th></tr></thead>
               <tbody>
                 {naturezas.map((n) => (
@@ -107,7 +107,7 @@ export default async function Despesas({ searchParams }: { searchParams: { ano?:
 
       <section className="cartao overflow-x-auto">
         <h2 className="font-semibold mb-1">Detalhado por mês</h2>
-        <table className="tabela">
+        <table className="tabela !text-xs">
           <thead><tr><th>Mês</th><th className="n">Empenhado</th><th className="n">Liquidado</th><th className="n">Pago</th></tr></thead>
           <tbody>
             {todos.map((m) => <tr key={m.mes}><td className="capitalize">{MES_LONGO[m.mes]}</td><td className="n">{brl(m.empenhado)}</td><td className="n">{brl(m.liquidado)}</td><td className="n">{brl(m.pago)}</td></tr>)}

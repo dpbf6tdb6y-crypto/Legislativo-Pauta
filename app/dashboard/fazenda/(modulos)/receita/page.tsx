@@ -8,10 +8,11 @@ import SeloDado from '@/app/dashboard/fazenda/_componentes/SeloDado';
 import { GraficoColunas } from '@/app/dashboard/fazenda/_componentes/Graficos';
 import { MES_CURTO, MES_LONGO, Numero, reais } from '@/app/dashboard/fazenda/_componentes/BlocosFinancas';
 import { COR_SERIE } from '@/lib/financas/painel/cores';
+import { siglasDasContas } from '@/lib/financas/painel/siglas';
+import TabelaContas from '@/app/dashboard/fazenda/_componentes/TabelaContas';
 
 const BLOCOS = [{ k: 'correntes', d: '1', nome: 'Receita corrente' }, { k: 'capital', d: '2', nome: 'Receita de capital' }, { k: 'deducoes', d: '9', nome: 'Deduções' }];
 const Z = BigInt(0);
-const COLUNAS = { gridTemplateColumns: 'minmax(0,1fr) 6.5rem 6.5rem 4.5rem 11rem 14rem' } as const;
 
 export default async function Receita({ searchParams }: { searchParams: { ano?: string; mes?: string; bloco?: string } }) {
   const { db } = await exigir('orcamento', 'Receita', { detalhe: JSON.stringify(searchParams), modulo: 'orcamento' });
@@ -32,6 +33,7 @@ export default async function Receita({ searchParams }: { searchParams: { ano?: 
     .map((c) => ({ ...c, classe: classificaReceita(c.contaCod, tipoDaConta(c.contaCod, nomes), c.nome) }))
     .sort((a, b) => (b.arrecAteMes > a.arrecAteMes ? 1 : b.arrecAteMes < a.arrecAteMes ? -1 : 0));
   const maior = folhas[0];
+  const siglas = siglasDasContas(folhas.map((c) => ({ cod: c.contaCod, nome: c.nome })));
 
   // arrecadado de cada ano (posição do último mês coletado) e de cada mês do ano escolhido
   const raizes = await db.receitaContaMes.findMany({ where: { contaCod: { in: ['1000000000', '2000000000', '90000000000', '91000000000'] } }, select: { ano: true, mes: true, contaCod: true, arrecAteMes: true, arrecMes: true } });
@@ -95,33 +97,16 @@ export default async function Receita({ searchParams }: { searchParams: { ano?: 
 
       <section className="cartao">
         <h2 className="font-semibold">Todas as contas · {bloco.nome.toLowerCase()} ({folhas.length})</h2>
-        <p className="text-xs text-slate-500 mb-1">Da maior para a menor arrecadação. A barra mostra o peso da conta dentro de {bloco.nome.toLowerCase()}.</p>
-        <div className="overflow-x-auto">
-          <div data-ajustar className="min-w-[980px] text-xs">
-            <div className="grid items-end gap-x-3 border-b border-slate-200 pb-1 text-slate-500" style={COLUNAS}>
-              <span>Conta</span><span className="text-right">Previsto atual</span><span className="text-right">Arrecadado</span><span className="text-right">% previsto</span><span>Peso na categoria</span><span>Vinculação</span>
-            </div>
-            {folhas.map((f) => {
-              const larg = maior && maior.arrecAteMes > Z ? Math.min(100, Number((f.arrecAteMes * BigInt(10000)) / maior.arrecAteMes) / 100) : 0;
-              return (
-                <div key={f.contaCod} className="grid items-center gap-x-3 border-b border-slate-100 py-1 hover:bg-slate-50" style={COLUNAS} title={`${f.contaCod} · ${f.nome}`}>
-                  <span className="truncate whitespace-nowrap"><span className="font-mono text-slate-400">{f.contaCod}</span> {f.nome}</span>
-                  <span className="text-right tabular-nums whitespace-nowrap">{brlCurto(f.previstoAtual)}</span>
-                  <span className="text-right tabular-nums whitespace-nowrap font-semibold">{brlCurto(f.arrecAteMes)}</span>
-                  <span className="text-right tabular-nums whitespace-nowrap">{f.previstoAtual > Z ? pct(f.arrecAteMes, f.previstoAtual) : '—'}</span>
-                  <span className="flex items-center gap-2">
-                    <span className="h-1.5 flex-1 rounded bg-slate-100"><span className="block h-1.5 rounded" style={{ width: `${larg}%`, background: COR_SERIE[0] }} /></span>
-                    <span className="w-12 text-right tabular-nums text-slate-500">{pct(f.arrecAteMes, total)}</span>
-                  </span>
-                  <span className="truncate whitespace-nowrap">{f.classe.pct === 100 ? <>{f.classe.area} · <span className="text-slate-500">{f.classe.lei}</span></> : f.classe.pct === 0 ? 'Livre' : <span className="text-amber-800">Sem regra definida</span>}</span>
-                </div>
-              );
-            })}
-            <div className="grid items-center gap-x-3 pt-1 font-semibold" style={COLUNAS}>
-              <span>Total de {bloco.nome.toLowerCase()}</span><span /><span className="text-right tabular-nums">{brlCurto(total)}</span><span /><span /><span />
-            </div>
-          </div>
-        </div>
+        <p className="text-xs text-slate-500 mb-1">Da maior para a menor arrecadação. O percentual é o peso da conta no total de {bloco.nome.toLowerCase()}; o comprimento da barra compara com a maior conta da lista. A seta mostra o nome da conta.</p>
+        <TabelaContas key={`${ano}-${mes}-${bloco.k}`} cor={COR_SERIE[0]} rotuloTotal={`Total de ${bloco.nome.toLowerCase()}`} total={brlCurto(total)}
+          linhas={folhas.map((f, i) => ({
+            cod: f.contaCod, nome: f.nome, sigla: siglas[i],
+            previsto: brlCurto(f.previstoAtual), arrecadado: brlCurto(f.arrecAteMes),
+            pctPrevisto: f.previstoAtual > Z ? pct(f.arrecAteMes, f.previstoAtual) : '—',
+            barra: maior && maior.arrecAteMes > Z ? Math.min(100, Number((f.arrecAteMes * BigInt(10000)) / maior.arrecAteMes) / 100) : 0,
+            peso: pct(f.arrecAteMes, total),
+            vinculo: f.classe.pct === 100 ? <>{f.classe.area} · <span className="text-slate-500">{f.classe.lei}</span></> : f.classe.pct === 0 ? 'Livre' : <span className="text-amber-800">Sem regra definida</span>,
+          }))} />
       </section>
     </div>
   );
