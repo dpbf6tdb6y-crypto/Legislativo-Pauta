@@ -17,7 +17,7 @@ export default function PainelAnterior() {
       <p className="text-xs text-slate-600 bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
         Painel anterior, mantido só para comparação. Os números que valem estão no Painel do Compliance.
       </p>
-      <div className="h-[calc(100dvh-170px)] min-h-[480px] bg-white border border-slate-200 rounded-lg overflow-hidden">
+      <div className="h-[calc(100dvh-170px-var(--altura-topo))] min-h-[480px] bg-white border border-slate-200 rounded-lg overflow-hidden">
         <iframe src="/api/fazenda/painel" title="Painel anterior" allow="microphone; autoplay" className="w-full h-full border-0" />
       </div>
     </div>

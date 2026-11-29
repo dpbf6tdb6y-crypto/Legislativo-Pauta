@@ -1,10 +1,11 @@
 {
-  "name": "SEGOV.TECH - Câmara Municipal de Nova Lima",
+  "name": "SEGOV.TECH",
   "short_name": "SEGOV.TECH",
   "description": "Gestão de pautas, proposições e controles da gestão",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",
+  "display_override": ["window-controls-overlay"],
   "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",

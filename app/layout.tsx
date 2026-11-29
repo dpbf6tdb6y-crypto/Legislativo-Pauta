@@ -1,9 +1,10 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
+import BarraTitulo from "./components/BarraTitulo";
 
 export const metadata: Metadata = {
-  title: "SEGOV.TECH - Câmara Municipal de Nova Lima",
+  title: "SEGOV.TECH",
   description: "SEGOV.TECH — Gestão de pautas e proposições legislativas",
   manifest: "/manifest.webmanifest",
   icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="pt-BR">
       <body className="antialiased">
+        <BarraTitulo />
         <Providers>{children}</Providers>
       </body>
     </html>

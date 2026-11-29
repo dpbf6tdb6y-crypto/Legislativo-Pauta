@@ -138,10 +138,10 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
   const somenteLeitura = !!acessoAtual && acessoAtual.ver && !acessoAtual.cad;
 
   return (
-    <div className="flex h-[100dvh] bg-gray-100 overflow-hidden">
+    <div className="flex h-[calc(100dvh-var(--altura-topo))] bg-gray-100 overflow-hidden">
       {/* Sidebar: a coluna reserva só 4rem (ou 16rem se fixado); aberto por hover, o menu se sobrepõe ao conteúdo */}
       <div
-        className={`${movel ? "w-0" : fixado ? "w-64" : "w-16"} relative flex-shrink-0 h-[100dvh] transition-all duration-300`}
+        className={`${movel ? "w-0" : fixado ? "w-64" : "w-16"} relative flex-shrink-0 h-[calc(100dvh-var(--altura-topo))] transition-all duration-300`}
         data-menu-lateral
         onMouseEnter={() => { if (!movel) setSobre(true); }}
         onMouseLeave={() => setSobre(false)}>
@@ -151,7 +151,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
       <aside
         className={`${movel
           ? `fixed w-64 z-50 ${menuMovel ? "translate-x-0" : "-translate-x-full"}`
-          : `${sidebarOpen ? "w-64" : "w-16"} absolute z-40`} left-0 top-0 flex flex-col transition-all duration-300 shadow-xl h-[100dvh]`}
+          : `${sidebarOpen ? "w-64" : "w-16"} absolute z-40`} left-0 top-0 flex flex-col transition-all duration-300 shadow-xl h-[calc(100dvh-var(--altura-topo))]`}
         style={{ background: SIDEBAR_BG }}>
 
         {/* Header */}
