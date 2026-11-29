@@ -22,7 +22,7 @@ export default function Gantt({ escala, grupos, mostrarEtapas, hoje }: { escala:
   const h0 = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
   return (
     <div className="overflow-x-auto">
-      <div className="min-w-[1000px]">
+      <div data-ajustar className="min-w-[1000px]">
         {/* cabeçalho de tempo */}
         <div className="grid grid-cols-[18rem_1fr] sticky top-0 bg-white z-10">
           <div className="text-xs font-semibold uppercase tracking-wide text-slate-500 py-2 px-2 bg-slate-50 border-b border-slate-200">Projeto</div>

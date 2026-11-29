@@ -114,6 +114,23 @@
   .apresentacao #lateral, .apresentacao [data-oculta-apresentacao] { display: none !important; }
   .apresentacao #area { padding-left: 0 !important; }
   .apresentacao #conteudo { zoom: 1.12; }
+  /* Menu lateral solto: fica uma faixa fina e abre quando o mouse chega perto */
+  #fixar-menu { position: absolute; top: 10px; right: 8px; z-index: 5; width: 28px; height: 28px; display: none; align-items: center; justify-content: center; border: 1px solid #7C8796; border-radius: 3px; background: #fff; color: #0F4C64; cursor: pointer; }
+  #fixar-menu[aria-pressed="true"] { background: #146484; border-color: #146484; color: #fff; }
+  @media (min-width: 1024px) {
+    #fixar-menu { display: flex; }
+    .menu-solto #lateral { transform: translateX(calc(-100% + 18px)) !important; transition: transform .18s ease; }
+    .menu-solto #lateral::after { content: "\203A"; position: absolute; top: 50%; right: 4px; color: #146484; font-size: 18px; font-weight: 700; }
+    .menu-solto #lateral:hover, .menu-solto #lateral:focus-within { transform: translateX(0) !important; box-shadow: 0 8px 28px rgba(11,58,76,.28); z-index: 40; }
+    .menu-solto #lateral:hover::after, .menu-solto #lateral:focus-within::after { content: none; }
+    .menu-solto #area { padding-left: 18px !important; }
+  }
+  /* Tabelas sem rolagem para o lado no computador (ver ajustarTabela no fim da página) */
+  table[data-compacta] { font-size: 12px !important; }
+  table[data-compacta] th, table[data-compacta] td { font-size: inherit !important; padding-left: 5px !important; padding-right: 5px !important; }
+  table[data-compacta] th { white-space: normal !important; letter-spacing: 0 !important; }
+  table[data-compacta="2"] { font-size: 11px !important; }
+  table[data-compacta="2"] td:first-child, table[data-compacta="2"] td:first-child * { white-space: normal !important; max-width: none !important; overflow: visible !important; text-overflow: clip !important; }
   /* Tabelas responsivas: em telas estreitas cada linha vira uma ficha */
   @media (max-width: 767px) {
     table.tbl-stack thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -1092,7 +1109,7 @@ const abaCronograma = p => {
   const ms = marcos(p);
   const hoje = 100 * (HOJE - p.inicio) / (p.prazo - p.inicio);
   const fases = ms.map((m, i) => ({ ...m, ini: i ? ms[i - 1].frac : 0 }));
-  const gantt = `<div class="overflow-x-auto" role="region" aria-label="Linha do tempo por fase" tabindex="0"><div class="min-w-[620px] p-5">
+  const gantt = `<div class="overflow-x-auto" role="region" aria-label="Linha do tempo por fase" tabindex="0"><div data-ajustar class="min-w-[620px] p-5">
     <div class="grid grid-cols-[260px_minmax(0,1fr)] gap-x-3 text-[11.5px] text-ink-3 tabular-nums mb-1"><span></span><span class="flex justify-between"><span>${fMes(p.inicio)}</span><span>${fMes(new Date((+p.inicio + +p.prazo) / 2))}</span><span>${fMes(p.prazo)}</span></span></div>
     ${fases.map((m, i) => `<div class="grid grid-cols-[260px_minmax(0,1fr)] gap-x-3 items-center h-8 border-t border-line"><span class="flex items-center gap-2 min-w-0 text-[12.5px]" title="${i + 1}. ${m.nome}"><span class="flex-none grid place-items-center w-5 h-5 rounded-full border text-[11px] font-bold ${m.estado === 'feito' ? 'bg-navy-800 border-navy-800 text-white' : m.estado === 'atrasado' ? 'bg-st-atr border-st-atr text-white' : 'bg-white border-line-control text-ink-2'}">${i + 1}</span><span class="truncate">${m.nome}</span></span><span class="relative block h-full">
       <span class="absolute top-[9px] h-[14px] rounded-r-[4px] ${m.estado === 'feito' ? 'bg-navy-800' : m.estado === 'atrasado' ? 'bg-st-atr' : 'bg-[#C3E9F7]'}" style="left:${m.ini * 100}%;width:${(m.frac - m.ini) * 100}%" ${dica(`${m.nome}\n${fData(m.data)} · ${ESTADO_MARCO[m.estado][0]}`)}></span>
@@ -2843,7 +2860,6 @@ function montarEstrutura() {
     <header id="topo" class="sticky top-0 z-20 bg-white border-b border-line-strong">
       <div class="flex items-center gap-3 px-4 sm:px-6 h-[60px]">
         <button type="button" id="abrir-menu" class="btn-secondary !px-2.5 lg:!hidden" aria-label="Abrir menu" aria-expanded="false" aria-controls="lateral">${icone('menu')}</button>
-        <div class="hidden md:block min-w-0 pr-4 border-r border-line"><div class="text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-3">Prefeitura Municipal</div><div class="font-semibold text-navy-950 leading-tight truncate" data-municipio>${esc(CONFIG.municipio)}</div></div>
         <div class="relative flex-1 min-w-0 max-w-[460px]">
           <label for="busca" class="sr-only">Buscar projetos</label>
           <span class="absolute left-2.5 top-[9px] text-ink-3">${icone('busca')}</span>
@@ -2970,6 +2986,57 @@ function iniciar() {
   requestAnimationFrame(() => requestAnimationFrame(desenharGraficos));
   addEventListener('load', () => setTimeout(desenharGraficos, 150));
 }
+
+/* No computador nenhuma tabela rola para o lado: aperta o espaçamento, quebra o nome da 1ª coluna e, se ainda
+   faltar, reduz a tabela até caber. Os valores não são abreviados. */
+function ajustarTabela(el) {
+  el.removeAttribute('data-compacta'); el.style.zoom = '';
+  const pai = el.parentElement;
+  if (!pai || innerWidth < 768) return;
+  const e = getComputedStyle(pai), cabe = pai.clientWidth - parseFloat(e.paddingLeft) - parseFloat(e.paddingRight);
+  if (cabe <= 0) return;
+  const largura = () => Math.max(el.offsetWidth, el.scrollWidth);
+  for (const nivel of ['1', '2']) { if (largura() <= cabe + 1) return; el.setAttribute('data-compacta', nivel); }
+  if (largura() > cabe + 1) el.style.zoom = Math.max(0.65, Math.floor((cabe / largura()) * 1000) / 1000);
+}
+// só no navegador de verdade (os testes usam uma tela simulada)
+if (typeof MutationObserver === 'function' && typeof document.getElementById === 'function') {
+  let quadro = 0;
+  const agendar = () => { clearTimeout(quadro); quadro = setTimeout(() => document.querySelectorAll('#app table, #app [data-ajustar]').forEach(ajustarTabela), 30); };
+  new MutationObserver(agendar).observe(document.getElementById('app'), { childList: true, subtree: true });
+  addEventListener('resize', agendar);
+  addEventListener('click', () => setTimeout(agendar, 60));
+  if (document.fonts) document.fonts.ready.then(agendar);
+  agendar();
+}
+
+/* Alfinete do menu lateral. A escolha é guardada pela página do sistema que mostra este quadro (aqui não há como guardar). */
+// o menu só existe depois que a página é montada (iniciar), por isso a instalação espera um instante
+if (typeof MutationObserver === 'function' && typeof document.getElementById === 'function') setTimeout(() => {
+  const lateral = document.getElementById('lateral');
+  if (lateral) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.id = 'fixar-menu';
+    b.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 4h6l-1 5 3 3v2H7v-2l3-3-1-5zM12 14v6"/></svg>';
+    const aplicar = solto => {
+      document.documentElement.classList.toggle('menu-solto', solto);
+      b.setAttribute('aria-pressed', String(!solto));
+      const rotulo = solto ? 'Fixar o menu aberto' : 'Soltar o menu (recolher)';
+      b.title = rotulo; b.setAttribute('aria-label', rotulo);
+      setTimeout(() => dispatchEvent(new Event('resize')), 220);
+    };
+    b.addEventListener('click', () => {
+      const solto = !document.documentElement.classList.contains('menu-solto');
+      aplicar(solto); b.blur();
+      if (window.parent !== window) window.parent.postMessage({ segovMenuSolto: solto }, '*');
+    });
+    lateral.appendChild(b);
+    aplicar(false);
+    addEventListener('message', e => { if (e.source === window.parent && e.data && typeof e.data.segovMenuGuardado === 'boolean') aplicar(e.data.segovMenuGuardado); });
+    if (window.parent !== window) window.parent.postMessage({ segovMenuPronto: true }, '*');
+  }
+}, 0);
+
 iniciar();
 
 </script>

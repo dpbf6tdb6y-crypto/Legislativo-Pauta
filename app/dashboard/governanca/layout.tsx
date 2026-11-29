@@ -3,6 +3,7 @@
 // Cada página confere a própria permissão (acessoProjetos).
 import type { ReactNode } from 'react';
 import AbasGovernanca from './AbasGovernanca';
+import AjustarTabelas from '@/app/dashboard/_components/AjustarTabelas';
 
 export const dynamic = 'force-dynamic';
 
@@ -11,6 +12,7 @@ export default function LayoutGovernanca({ children }: { children: ReactNode }) 
     <div className="max-w-[1800px] mx-auto pb-6">
       <AbasGovernanca />
       {children}
+      <AjustarTabelas />
     </div>
   );
 }

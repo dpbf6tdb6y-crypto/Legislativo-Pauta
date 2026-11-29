@@ -73,6 +73,13 @@ body {
 .compliance .btn { background: #146484; border-radius: 3px; }
 .compliance .btn-sec, .compliance .campo { border-radius: 3px; }
 
+/* ---------- tabelas sem rolagem para o lado no computador (ver AjustarTabelas) ---------- */
+table[data-compacta] { font-size: 12px !important; }
+table[data-compacta] th, table[data-compacta] td { font-size: inherit !important; padding-left: 5px !important; padding-right: 5px !important; }
+table[data-compacta] th { white-space: normal !important; letter-spacing: 0 !important; }
+table[data-compacta="2"] { font-size: 11px !important; }
+table[data-compacta="2"] td:first-child, table[data-compacta="2"] td:first-child * { white-space: normal !important; max-width: none !important; overflow: visible !important; text-overflow: clip !important; }
+
 /* ---------- celular (Android e iPhone) ---------- */
 html { -webkit-text-size-adjust: 100%; }
 

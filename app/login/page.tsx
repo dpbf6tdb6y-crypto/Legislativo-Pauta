@@ -55,7 +55,6 @@ export default function LoginPage() {
             style={{ background: "linear-gradient(90deg, #f97316, #a855f7)" }} />
           <p className="text-xl font-semibold tracking-wide text-[#5CBCB4]">Inteligência Pública</p>
           <p className="text-base opacity-70 font-light tracking-wide mt-1">Decisões baseadas em dados, entregas dentro da lei.</p>
-          <p className="text-sm opacity-40 mt-2 tracking-wider uppercase text-xs">Em compromisso com o cidadão</p>
         </div>
       </div>
 

@@ -5,6 +5,7 @@ import { PERFIS, veTecnico } from '@/lib/financas/perfis';
 import ForaDaHoje from '@/app/dashboard/fazenda/_componentes/ForaDaHoje';
 import { gruposDoPerfil } from '@/lib/financas/menu';
 import { dataCurta, frescorFontes, idadeDias, STATUS_TERMINADA } from '@/lib/financas/coleta/frescor';
+import AjustarTabelas from '@/app/dashboard/_components/AjustarTabelas';
 import MenuCompliance from '@/app/dashboard/fazenda/_componentes/MenuCompliance';
 
 // Compliance. Fica dentro do layout do SEGOV (menu lateral);
@@ -47,6 +48,7 @@ export default async function LayoutModulos({ children }: { children: ReactNode 
         </ForaDaHoje>
       </div>
       {children}
+      <AjustarTabelas />
     </MenuCompliance>
   );
 }

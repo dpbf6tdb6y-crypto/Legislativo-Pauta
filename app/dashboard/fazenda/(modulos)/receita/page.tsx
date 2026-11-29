@@ -97,7 +97,7 @@ export default async function Receita({ searchParams }: { searchParams: { ano?: 
         <h2 className="font-semibold">Todas as contas · {bloco.nome.toLowerCase()} ({folhas.length})</h2>
         <p className="text-xs text-slate-500 mb-1">Da maior para a menor arrecadação. A barra mostra o peso da conta dentro de {bloco.nome.toLowerCase()}.</p>
         <div className="overflow-x-auto">
-          <div className="min-w-[980px] text-xs">
+          <div data-ajustar className="min-w-[980px] text-xs">
             <div className="grid items-end gap-x-3 border-b border-slate-200 pb-1 text-slate-500" style={COLUNAS}>
               <span>Conta</span><span className="text-right">Previsto atual</span><span className="text-right">Arrecadado</span><span className="text-right">% previsto</span><span>Peso na categoria</span><span>Vinculação</span>
             </div>
