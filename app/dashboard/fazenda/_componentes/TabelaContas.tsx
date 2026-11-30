@@ -56,7 +56,7 @@ export default function TabelaContas({ linhas, cor, rotuloTotal, total }: { linh
               <span className="text-right tabular-nums whitespace-nowrap">{l.pctPrevisto}</span>
               <span className="flex items-center gap-2">
                 <span className="h-1.5 flex-1 rounded bg-slate-100"><span className="block h-1.5 rounded" style={{ width: `${l.barra}%`, background: cor }} /></span>
-                <span className="w-12 text-right tabular-nums text-slate-500">{l.peso}</span>
+                <span className="w-12 text-right tabular-nums font-bold text-slate-900">{l.peso}</span>
               </span>
               <span className="truncate whitespace-nowrap">{l.vinculo}</span>
             </div>
