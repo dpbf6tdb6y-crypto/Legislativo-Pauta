@@ -176,7 +176,13 @@ export default async function Contratos({ searchParams }: { searchParams: Params
                 </select>
               </th>
               <th className="n normal-case font-normal"><input name="valorMin" defaultValue={filtros.valorMin} placeholder="mínimo R$" inputMode="decimal" className="campo !text-xs w-full py-1 text-right font-normal" /></th>
-              <th colSpan={3} className="normal-case font-normal"><button className="btn-sec !text-xs py-1">Filtrar</button></th>
+              <th colSpan={3} className="normal-case font-normal">
+                <div className="flex flex-wrap gap-1">
+                  <button className="btn-sec !text-xs py-1">Filtrar</button>
+                  {/* o mesmo "Limpar filtros" do alto da tela, ao lado dos campos */}
+                  <Link href={`?${new URLSearchParams({ ord: coluna, dir }).toString()}`} title="Volta ao padrão: só contratos vigentes, sem outros filtros" className="btn-sec !text-xs py-1">✕ Limpar filtros</Link>
+                </div>
+              </th>
             </tr>
           </thead>
           <tbody>

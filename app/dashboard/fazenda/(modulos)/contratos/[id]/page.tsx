@@ -28,7 +28,8 @@ export default async function Contrato({ params }: { params: { id: string } }) {
     for (const p of e.pagamentos) eventos.push({ data: p.data, tipo: 'Pagamento', numero: p.numero, valor: p.valor, empenho: e.numero, certeza: cert });
   }
   const ordem: Record<string, number> = { Assinatura: 0, Publicação: 1, Empenho: 2, Liquidação: 3, Pagamento: 4 };
-  eventos.sort((a, b) => (a.data?.getTime() ?? 0) - (b.data?.getTime() ?? 0) || ordem[a.tipo] - ordem[b.tipo]);
+  // do mais recente para o mais antigo; no mesmo dia, a etapa mais adiantada primeiro. Linha sem data fica no fim.
+  eventos.sort((a, b) => (b.data?.getTime() ?? 0) - (a.data?.getTime() ?? 0) || ordem[b.tipo] - ordem[a.tipo] || b.numero.localeCompare(a.numero, 'pt-BR', { numeric: true }));
 
   const soma = (t: string) => eventos.filter((e) => e.tipo === t).reduce((a, e) => a + (e.valor ?? BigInt(0)), BigInt(0));
   const anulado = emps.reduce((a, e) => a + e.anulado, BigInt(0));
@@ -48,8 +49,8 @@ export default async function Contrato({ params }: { params: { id: string } }) {
       {base && <a className="text-sm text-emerald-700 hover:underline" href={`${base}/wpinfocontrato?${c.idOrigem}`} target="_blank" rel="noreferrer">Abrir este contrato no portal ↗</a>}
 
       <div className="cartao overflow-x-auto">
-        <h2 className="font-semibold mb-1">Linha do tempo: assinatura → empenho → liquidação → pagamento</h2>
-        <p className="text-xs text-slate-500 mb-2">Empenhos ligados por dedução (o portal não traz o vínculo). Certeza mostrada em cada linha. Só empenhos já coletados aparecem.</p>
+        <h2 className="font-semibold mb-1">Linha do tempo: assinatura, empenho, liquidação e pagamento</h2>
+        <p className="text-xs text-slate-500 mb-2">Do mais recente para o mais antigo. Empenhos ligados por dedução (o portal não traz o vínculo). Certeza mostrada em cada linha. Só empenhos já coletados aparecem.</p>
         <table className="tabela">
           <thead><tr><th>Data</th><th>Etapa</th><th>Número</th><th>Empenho</th><th className="n">Valor</th><th>Certeza da ligação</th><th>Obs.</th></tr></thead>
           <tbody>
