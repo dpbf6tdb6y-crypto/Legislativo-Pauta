@@ -2427,6 +2427,7 @@ function telaRelatorio(modelo, p) {
   </div>`;
 }
 VIEWS.relatorios = () => telaRelatorio('reuniao');
+VIEWS['plano-governo'] = () => cabecalho('Plano de Governo', 'Em construção. O conteúdo desta aba será definido a partir do prompt de Plano de Governo.');
 VIEWS.ficha = id => {
   const p = projDe(id);
   return p ? telaRelatorio('ficha', p) : cabecalho('Projeto não encontrado', 'Verifique o endereço ou consulte a carteira.', '<a class="btn-primary" href="#projetos">Ver todos os projetos</a>');
@@ -2867,7 +2868,7 @@ const MENU_COMPLETO = [
   ['Projetos', [['projetos', 'Todos os Projetos', 'lista'], ['novo-projeto', 'Novo Projeto', 'novo'], ['portfolio', 'Portfólio', 'portfolio']]],
   ['Cadastros', [['secretarias', 'Secretarias', 'predio'], ['gestores', 'Gestores', 'pessoas']]],
   ['Monitoramento Estratégico', [['sala', 'Sala de Situação', 'sala'], ['alertas', 'Alertas', 'sino'], ['pendencias', 'Pendências', 'doc'], ['riscos', 'Riscos', 'escudo'], ['indicadores', 'Indicadores', 'grafico']]],
-  [null, [['relatorios', 'Relatórios', 'relatorio'], ['configuracoes', 'Configurações', 'config']]]
+  [null, [['relatorios', 'Relatórios', 'relatorio'], ['plano-governo', 'Plano de Governo', 'doc'], ['configuracoes', 'Configurações', 'config']]]
 ];
 /* Prefeito, Vice-Prefeito e Assessor de Governança: [rota marcada, texto, ícone, endereço] */
 const MENU_GABINETE = [
@@ -2918,7 +2919,7 @@ function montarEstrutura() {
   <dialog id="dialogo" class="dialogo panel shadow-xl" aria-labelledby="dialogo-titulo" data-oculta-impressao></dialog>`;
 }
 
-const SIMPLES = ['hoje', 'painel', 'projetos', 'novo-projeto', 'portfolio', 'secretarias', 'gestores', 'sala', 'alertas', 'pendencias', 'riscos', 'indicadores', 'relatorios', 'configuracoes', 'design-system'];
+const SIMPLES = ['hoje', 'painel', 'projetos', 'novo-projeto', 'portfolio', 'secretarias', 'gestores', 'sala', 'alertas', 'pendencias', 'riscos', 'indicadores', 'relatorios', 'plano-governo', 'configuracoes', 'design-system'];
 function lerRota() {
   const h = location.hash.slice(1);
   let m;
