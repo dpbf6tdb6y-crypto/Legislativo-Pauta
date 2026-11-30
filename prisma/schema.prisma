@@ -1279,3 +1279,42 @@ model EventoProjeto {
   @@index([prefeituraId, projetoId])
   @@map("fin_evento_projeto")
 }
+
+// ---------- Registro de acessos (quem entrou, quando saiu e que telas abriu) ----------
+// Lido só pela rota GET /api/admin/acessos. Nunca guarda senha, token nem o que a pessoa digita nas telas.
+// Todos os horários em UTC. Retenção: ver lib/registroAcessos/regras.ts.
+model AccessLog {
+  id         String    @id @default(cuid())
+  sessionKey String // identificador sorteado no login; não é o token da sessão
+  // preenchido só enquanto a sessão está aberta: garante uma única linha aberta por sessão
+  openKey    String?   @unique
+  userId     String?
+  userName   String    @default("")
+  email      String
+  loginAt    DateTime  @default(now())
+  logoutAt   DateTime?
+  lastSeenAt DateTime  @default(now())
+  outcome    String    @default("em_uso") // em_uso | saiu | inatividade | falha
+  origin     String    @default("login") // login | retorno
+  ip         String    @default("")
+  device     String    @default("")
+
+  screens AccessLogScreen[]
+
+  @@index([loginAt])
+  @@index([sessionKey])
+  @@index([outcome, lastSeenAt])
+  @@map("access_logs")
+}
+
+model AccessLogScreen {
+  id          Int       @id @default(autoincrement())
+  accessLogId String
+  accessLog   AccessLog @relation(fields: [accessLogId], references: [id], onDelete: Cascade)
+  module      String // Governança | Compliance
+  screen      String // só o nome da tela, sem código de registro nem filtro
+  openedAt    DateTime  @default(now())
+
+  @@index([accessLogId, id])
+  @@map("access_log_screens")
+}

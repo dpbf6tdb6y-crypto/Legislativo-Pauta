@@ -3,6 +3,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { registrarAuditoria } from "@/lib/auditoria";
+import { novaChaveDeSessao, registrarEntrada, registrarFalha, registrarSaida } from "@/lib/registroAcessos/registro";
 
 export const authOptions: AuthOptions = {
   providers: [
@@ -17,9 +18,16 @@ export const authOptions: AuthOptions = {
         const user = await prisma.user.findUnique({
           where: { email: credentials.email },
         });
-        if (!user || !user.ativo) return null;
+        // registro de acessos: recebe só o e-mail digitado (a senha nunca) e nunca derruba o login
+        if (!user || !user.ativo) {
+          await registrarFalha(credentials.email, (req as any)?.headers, user);
+          return null;
+        }
         const ok = await bcrypt.compare(credentials.senha, user.senha);
-        if (!ok) return null;
+        if (!ok) {
+          await registrarFalha(credentials.email, (req as any)?.headers, user);
+          return null;
+        }
         // registra a entrada (usuário, aparelho e endereço) — consulta direta, fora da tela de Auditoria
         const h = (req as any)?.headers || {};
         await registrarAuditoria({
@@ -27,7 +35,12 @@ export const authOptions: AuthOptions = {
           detalhes: { ip: String(h["x-forwarded-for"] || "").split(",")[0].trim(), aparelho: String(h["user-agent"] || "").slice(0, 160) },
           usuarioId: user.id, usuarioNome: user.nome,
         });
+        const acessoChave = novaChaveDeSessao();
+        await registrarEntrada(
+          { sessionKey: acessoChave, userId: user.id, userName: user.nome, email: user.email }, (req as any)?.headers,
+        );
         return {
+          acessoChave,
           id: user.id, name: user.nome, email: user.email, perfil: user.perfil,
           podeVerIndicacoes: user.podeVerIndicacoes,
           acessos: user.acessos, fluxoResumido: user.fluxoResumido, senhaAreaRestrita: user.senhaAreaRestrita, podeUsarMicrofone: user.podeUsarMicrofone, podeVerConfiguracoes: user.podeVerConfiguracoes,
@@ -43,6 +56,7 @@ export const authOptions: AuthOptions = {
       if (user) {
         const u = user as any;
         token.id = u.id;
+        token.acessoChave = u.acessoChave;
         token.perfil = u.perfil;
         token.podeVerIndicacoes = u.podeVerIndicacoes;
         token.acessos = u.acessos ?? null;
@@ -74,6 +88,8 @@ export const authOptions: AuthOptions = {
       if (session.user) {
         const su = session.user as any;
         su.id = token.id as string;
+        // quem já estava logado antes do registro de acessos não tem a chave sorteada
+        su.acessoChave = (token.acessoChave as string | undefined) ?? `anterior:${token.id}`;
         su.perfil = token.perfil;
         su.podeVerIndicacoes = token.podeVerIndicacoes;
         su.acessos = token.acessos ?? null;
@@ -90,6 +106,12 @@ export const authOptions: AuthOptions = {
         su.podeVerAuditoria = token.podeVerAuditoria;
       }
       return session;
+    },
+  },
+  events: {
+    // botão "Sair"
+    async signOut({ token }) {
+      if (token?.id) await registrarSaida((token.acessoChave as string | undefined) ?? `anterior:${token.id}`);
     },
   },
   pages: { signIn: "/login" },

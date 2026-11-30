@@ -2933,6 +2933,14 @@ function lerRota() {
 }
 const LIGAR = { hoje: ligarHoje, projetos: ligarGrade, 'novo-projeto': ligarNovoProjeto, projeto: ligarProjeto, sala: ligarMonitor, alertas: ligarMonitor, riscos: ligarMonitor, pendencias: ligarPendencias, gestores: ligarCadastros, gestor: ligarCadastros, configuracoes: ligarConfig, relatorios: ligarRelatorio, ficha: ligarRelatorio };
 
+/* Registro de acessos: avisa a página do sistema qual tela foi aberta (só o nome, sem projeto, pessoa ou valor). */
+let telaAvisada = '';
+function avisarTela(nome) {
+  if (nome === telaAvisada) return; /* redesenhar a mesma tela não é abri-la de novo */
+  telaAvisada = nome;
+  if (typeof window === 'object' && window.parent && window.parent !== window) window.parent.postMessage({ segovTela: nome }, '*');
+}
+
 function renderizar() {
   const r = lerRota(), main = document.getElementById('conteudo');
   GRAFICOS.clear();
@@ -2945,6 +2953,7 @@ function renderizar() {
   main.replaceChildren(raiz);
   LIGAR[r.nome]?.(raiz);
   document.querySelectorAll('[data-rota]').forEach(a => a.dataset.rota === r.menu ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  avisarTela(r.nome);
   desenharGraficos();
 }
 
@@ -3071,6 +3080,8 @@ if (typeof MutationObserver === 'function' && typeof document.getElementById ===
     lateral.appendChild(b);
     aplicar(false);
     addEventListener('message', e => { if (e.source === window.parent && e.data && typeof e.data.segovMenuGuardado === 'boolean') aplicar(e.data.segovMenuGuardado); });
+    /* a página do sistema pode ficar pronta depois da primeira tela: ela pede o nome de novo */
+    addEventListener('message', e => { if (e.source === window.parent && e.data && e.data.segovPedirTela === true && telaAvisada) window.parent.postMessage({ segovTela: telaAvisada }, '*'); });
     if (window.parent !== window) window.parent.postMessage({ segovMenuPronto: true }, '*');
   }
 }, 0);

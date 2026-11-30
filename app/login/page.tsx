@@ -121,6 +121,7 @@ export default function LoginPage() {
                 {loading ? "Entrando..." : "Entrar"}
               </button>
             </form>
+            <p className="text-center text-xs text-gray-500 mt-4">Os acessos são registrados para segurança e auditoria.</p>
           </div>
 
           <p className="text-center text-xs text-gray-400 mt-6">

@@ -12,6 +12,8 @@ import { menuDaRota } from '@/lib/acessos';
 import { HTML_PROTOTIPO } from '@/lib/projetosPrototipo/html';
 import { injetarUsuario } from '@/lib/projetosPrototipo/usuario';
 
+const pedido = () => new Request('http://teste/api/projetos-prototipo', { headers: { 'sec-fetch-dest': 'iframe' } });
+
 describe('aba Projetos (protótipo)', () => {
   beforeEach(() => {
     getServerSession.mockResolvedValue({ user: { id: 'u1' } });
@@ -24,20 +26,20 @@ describe('aba Projetos (protótipo)', () => {
 
   it('recusa quem não está logado', async () => {
     getServerSession.mockResolvedValue(null);
-    expect((await GET()).status).toBe(401);
+    expect((await GET(pedido())).status).toBe(401);
   });
 
   it('recusa usuário desativado, apagado ou sem o menu', async () => {
     for (const usuario of [null, { perfil: 'master', ativo: false }, { perfil: 'operador', ativo: true, acessos: JSON.stringify({ gestao: { ver: false, cad: false } }) }]) {
       findUnique.mockResolvedValue(usuario);
-      const r = await GET();
+      const r = await GET(pedido());
       expect(r.status).toBe(403);
       expect(await r.text()).not.toContain('<html');
     }
   });
 
   it('entrega a página isolada do sistema', async () => {
-    const r = await GET();
+    const r = await GET(pedido());
     expect(r.status).toBe(200);
     expect(await r.text()).toBe(injetarUsuario(HTML_PROTOTIPO, { nome: 'Maria Souza', cargo: 'Prefeito' }));
     const politica = r.headers.get('content-security-policy') ?? '';
@@ -50,7 +52,7 @@ describe('aba Projetos (protótipo)', () => {
 
   it('ignora cargo que não está na lista', async () => {
     findUnique.mockResolvedValue({ nome: 'João', cargo: 'master', perfil: 'master', ativo: true });
-    expect(await (await GET()).text()).toContain('window.__USUARIO__ = {"nome":"João","cargo":""};');
+    expect(await (await GET(pedido())).text()).toContain('window.__USUARIO__ = {"nome":"João","cargo":""};');
   });
 
   it('não carrega programa de nenhum site externo', () => {

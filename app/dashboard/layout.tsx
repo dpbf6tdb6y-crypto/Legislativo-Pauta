@@ -9,6 +9,7 @@ import AprovacaoRelatorioListener from "./_components/AprovacaoRelatorioListener
 import SomenteLeitura from "./_components/SomenteLeitura";
 import { acessoDoMenu, menuDaRota, rotaDeCadastro, rotaDeEdicao } from "@/lib/acessos";
 import ConfigGate from "./_components/ConfigGate";
+import SinalDeAtividade from "./_components/SinalDeAtividade";
 
 const navItems = [
   { href: "/dashboard", chave: "dashboard", label: "Dashboard", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
@@ -414,6 +415,7 @@ function DashboardInner({ children }: { children: React.ReactNode }) {
       </div>
 
       {podeVerIndicacoes && <AprovacaoRelatorioListener />}
+      {status === "authenticated" && <SinalDeAtividade />}
     </div>
   );
 }

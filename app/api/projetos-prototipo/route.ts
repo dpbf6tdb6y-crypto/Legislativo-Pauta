@@ -8,6 +8,7 @@ import { acessoDoMenu } from '@/lib/acessos';
 import { HTML_PROTOTIPO } from '@/lib/projetosPrototipo/html';
 import { injetarUsuario } from '@/lib/projetosPrototipo/usuario';
 import { normalizaCargo } from '@/lib/cargos';
+import { atividadeDaSessao, registrarAtividade } from '@/lib/registroAcessos/registro';
 
 export const dynamic = 'force-dynamic';
 
@@ -29,7 +30,7 @@ const POLITICA = [
 const recusar = (status: number, texto: string) =>
   new Response(texto, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-export async function GET() {
+export async function GET(req: Request) {
   const sessao = await getServerSession(authOptions);
   const id = (sessao?.user as { id?: string } | undefined)?.id;
   if (!id) return recusar(401, 'Entre no sistema para ver esta tela.');
@@ -40,6 +41,13 @@ export async function GET() {
     select: { nome: true, cargo: true, perfil: true, ativo: true, acessos: true, podeVerIndicacoes: true, podeCriar: true, podeEditar: true, podeExcluir: true },
   });
   if (!usuario?.ativo || !acessoDoMenu(usuario as any, 'gestao').ver) return recusar(403, 'Seu usuário não tem permissão para esta área.');
+
+  // registro de acessos. Dentro do sistema, o próprio painel informa cada tela interna. Aberto em "tela inteira",
+  // ele fica isolado e não consegue avisar, então a abertura é anotada aqui.
+  const atividade = atividadeDaSessao(sessao);
+  if (atividade && req.headers.get('sec-fetch-dest') !== 'iframe') {
+    await registrarAtividade(atividade, req.headers, { modulo: 'Governança', tela: 'Painel em tela inteira' });
+  }
 
   const pagina = injetarUsuario(HTML_PROTOTIPO, { nome: usuario.nome ?? '', cargo: normalizaCargo(usuario.cargo) ?? '' });
 
