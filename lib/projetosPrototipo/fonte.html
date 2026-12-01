@@ -2949,7 +2949,8 @@ function renderizar() {
   /* um contêiner novo a cada rota descarta os ouvintes da tela anterior */
   const raiz = document.createElement('div');
   document.title = TITULO_PADRAO; /* as telas de relatório definem o nome sugerido do PDF */
-  raiz.innerHTML = VIEWS[r.nome](...r.args);
+  const voltar = r.nome === 'hoje' ? '' : '<div class="mb-4" data-oculta-impressao><a class="btn-secondary" href="#hoje">← Voltar para Hoje</a></div>';
+  raiz.innerHTML = voltar + VIEWS[r.nome](...r.args);
   main.replaceChildren(raiz);
   LIGAR[r.nome]?.(raiz);
   document.querySelectorAll('[data-rota]').forEach(a => a.dataset.rota === r.menu ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));

@@ -5,6 +5,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTopbar } from '@/contexts/topbar';
 import type { GrupoMenu, ItemMenu } from '@/lib/financas/menu';
 
+const HOJE = '/dashboard/fazenda/hoje';
+
 const casa = (rota: string, caminho: string) => caminho === rota || caminho.startsWith(`${rota}/`);
 const doItem = (i: ItemMenu, caminho: string) => [i.href.split('?')[0], ...(i.rotas ?? [])].some((r) => casa(r, caminho));
 
@@ -22,6 +24,8 @@ export default function MenuCompliance({ grupos, children }: { grupos: GrupoMenu
   const caminho = usePathname();
   const { hideAtualizar } = useTopbar();
   const aberto = grupos.find((g) => g.itens.some((i) => doItem(i, caminho)));
+  // só para quem tem a tela Hoje no menu (a Secretaria não tem)
+  const voltarParaHoje = caminho !== HOJE && grupos.some((g) => g.itens.some((i) => i.href === HOJE));
   const [apresentando, setApresentando] = useState(false);
   const [fixado, setFixado] = useState(true);
   const [sobre, setSobre] = useState(false);
@@ -125,6 +129,12 @@ export default function MenuCompliance({ grupos, children }: { grupos: GrupoMenu
           )}
         </div>
         <div className="max-w-[1800px] mx-auto px-3 sm:px-5 pt-3" style={apresentando ? { zoom: 1.12 } : undefined}>
+          {voltarParaHoje && (
+            <Link href={HOJE}
+              className="mb-3 inline-flex min-h-11 items-center px-4 rounded-[3px] border border-[#146484] bg-white text-[13px] font-semibold text-[#0F4C64] hover:bg-[#ECF8FD] print:hidden">
+              ← Voltar para Hoje
+            </Link>
+          )}
           {!apresentando && aberto && aberto.itens.length > 1 && (
             <ul className="flex flex-wrap mb-3 bg-white border border-[#DDE2E9] rounded-[3px] print:hidden">
               {aberto.itens.map((i) => {
