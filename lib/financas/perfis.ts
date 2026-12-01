@@ -14,12 +14,14 @@ export type Permissao =
   | 'projetos_aprovar' // aprovar, concluir e cancelar projeto
   | 'projetos_secretaria'; // perfil secretaria: propõe e atualiza só os projetos em que a sua secretaria participa
 
+const PODE_DO_PREFEITO: Permissao[] = ['cobrar', 'orcamento', 'contratos', 'conferir', 'folha', 'folha_nomes', 'apontamentos', 'auditoria', 'auditoria_gerir', 'documentos', 'documentos_enviar', 'documentos_decidir', 'projetos', 'projetos_gerir', 'projetos_aprovar'];
+
 export const PERFIS: Record<string, { nome: string; pode: Permissao[] }> = {
-  prefeito: { nome: 'Prefeito', pode: ['cobrar', 'orcamento', 'contratos', 'conferir', 'folha', 'folha_nomes', 'apontamentos', 'auditoria', 'auditoria_gerir', 'documentos', 'documentos_enviar', 'documentos_decidir', 'projetos', 'projetos_gerir', 'projetos_aprovar'] },
+  prefeito: { nome: 'Prefeito', pode: PODE_DO_PREFEITO },
   // o Vice consulta e cobra como o Prefeito; não assina nem decide documento e não vê nome de servidor
   vice_prefeito: { nome: 'Vice-Prefeita', pode: ['cobrar', 'orcamento', 'contratos', 'conferir', 'apontamentos', 'auditoria', 'auditoria_gerir', 'documentos'] },
-  // o Assessor consulta, cobra e leva ao controlador; não encerra cobrança, não assina nem decide
-  assessor_governanca: { nome: 'Assessor de Governança', pode: ['cobrar', 'orcamento', 'contratos', 'apontamentos', 'auditoria', 'documentos'] },
+  // o Assessor tem o mesmo acesso do Prefeito (uma lista só: o que mudar para um muda para o outro)
+  assessor_governanca: { nome: 'Assessor de Governança', pode: PODE_DO_PREFEITO },
   controlador: { nome: 'Controlador', pode: ['problema_validar', 'cobrar', 'orcamento', 'contratos', 'conferir', 'folha', 'folha_nomes', 'apontamentos', 'apontamentos_classificar', 'regras_aprovar', 'auditoria', 'auditoria_gerir', 'documentos', 'documentos_enviar', 'documentos_parecer', 'projetos', 'projetos_gerir', 'projetos_aprovar'] },
   financeiro: { nome: 'Financeiro', pode: ['orcamento', 'contratos', 'conferir', 'apontamentos', 'auditoria', 'documentos', 'documentos_enviar', 'projetos'] },
   rh: { nome: 'Recursos Humanos', pode: ['folha', 'folha_nomes', 'documentos_enviar'] }, // envia nomeações; vê só o que enviou

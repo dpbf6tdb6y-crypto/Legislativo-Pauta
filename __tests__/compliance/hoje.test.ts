@@ -12,7 +12,7 @@ import { pagoContraReceita } from '@/lib/financas/painel/fiscal';
 import { carregarExecucao, carregarReceita } from '@/lib/financas/painel/carregar';
 import { resumoContratos, vigentesVencendo } from '@/lib/financas/painel/contratos';
 import { carregarPainel } from '@/lib/financas/painel/compliance';
-import { pode } from '@/lib/financas/perfis';
+import { PERFIS, pode } from '@/lib/financas/perfis';
 import { bancoMemoria } from './bancoMemoria';
 import { cenario, HOJE } from './dadosFicticios';
 
@@ -221,11 +221,12 @@ describe('botões da tela Hoje', () => {
 });
 
 describe('perfis do gabinete', () => {
-  it('Vice e Assessor consultam e cobram, mas não assinam nem veem nomes na folha', () => {
-    for (const p of ['vice_prefeito', 'assessor_governanca']) {
-      expect(['orcamento', 'cobrar', 'documentos'].every((x) => pode(p, x as any))).toBe(true);
-      expect(['documentos_decidir', 'documentos_parecer', 'folha_nomes', 'regras_aprovar', 'chaves'].some((x) => pode(p, x as any))).toBe(false);
-    }
-    expect(pode('assessor_governanca', 'auditoria_gerir')).toBe(false);
+  it('o Vice consulta e cobra, mas não assina nem vê nomes na folha', () => {
+    expect(['orcamento', 'cobrar', 'documentos'].every((x) => pode('vice_prefeito', x as any))).toBe(true);
+    expect(['documentos_decidir', 'documentos_parecer', 'folha_nomes', 'regras_aprovar', 'chaves'].some((x) => pode('vice_prefeito', x as any))).toBe(false);
+  });
+
+  it('o Assessor de Governança tem o mesmo acesso do Prefeito', () => {
+    expect(PERFIS.assessor_governanca.pode).toEqual(PERFIS.prefeito.pode);
   });
 });
