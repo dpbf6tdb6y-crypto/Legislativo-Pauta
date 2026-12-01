@@ -177,9 +177,9 @@ describe('registro da auditoria', () => {
 });
 
 describe('permissões', () => {
-  it('só o controlador valida; decidem Prefeito, Vice e Controlador; o Assessor não', () => {
+  it('só o controlador valida; decidem Prefeito, Vice, Assessor e Controlador', () => {
     expect(Object.keys(PERFIS).filter((p) => pode(p, 'problema_validar'))).toEqual(['controlador']);
-    expect(Object.keys(PERFIS).filter((p) => pode(p, 'auditoria_gerir'))).toEqual(['prefeito', 'vice_prefeito', 'controlador']);
+    expect(Object.keys(PERFIS).filter((p) => pode(p, 'auditoria_gerir'))).toEqual(['prefeito', 'vice_prefeito', 'assessor_governanca', 'controlador']);
   });
 });
 
