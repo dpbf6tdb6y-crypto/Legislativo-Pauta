@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { exigir } from '@/lib/financas/auth';
 import { brl, brlCurto, pct, pctBp } from '@/lib/financas/dinheiro';
-import { resumoReceita } from '@/lib/financas/painel/fiscal';
+import { anoMesDeHoje, resumoReceita, totalizadorPorMes } from '@/lib/financas/painel/fiscal';
 import { classificaReceita, tipoDaConta } from '@/lib/financas/painel/vinculacao';
 import { selosDaExecucao } from '@/lib/financas/coleta/selos';
 import SeloDado from '@/app/dashboard/fazenda/_componentes/SeloDado';
@@ -37,19 +37,24 @@ export default async function Receita({ searchParams }: { searchParams: { ano?: 
 
   // arrecadado de cada ano (posição do último mês coletado) e de cada mês do ano escolhido
   const raizes = await db.receitaContaMes.findMany({ where: { contaCod: { in: ['1000000000', '2000000000', '90000000000', '91000000000'] } }, select: { ano: true, mes: true, contaCod: true, arrecAteMes: true, arrecMes: true } });
-  const doBloco = raizes.filter((r) => r.contaCod.startsWith(bloco.d));
+  const doBloco = totalizadorPorMes(raizes, bloco.d);
+  const hoje = anoMesDeHoje();
   // clicar em um ano do gráfico abre a tela só com aquele ano (no último mês coletado dele); o ano em andamento leva *
-  const emAndamento = (a: number) => Math.max(0, ...periodos.filter((p) => p.ano === a).map((p) => p.mes)) < 12;
+  // o ano corrente continua em andamento mesmo já tendo lançamento de dezembro
+  const emAndamento = (a: number) => a >= hoje.ano || Math.max(0, ...periodos.filter((p) => p.ano === a).map((p) => p.mes)) < 12;
   const porAno = anos.map((a) => {
     const x = doBloco.filter((r) => r.ano === a).sort((p, q) => q.mes - p.mes)[0];
     return { rotulo: `${a}${emAndamento(a) ? '*' : ''}`, valor: reais(x?.arrecAteMes ?? Z), href: `?${new URLSearchParams({ ano: String(a), bloco: bloco.k })}`, ativo: a === ano };
   });
-  const provisorio = mes < 12;
+  const provisorio = mes < 12 || ano >= hoje.ano;
   // variação sobre o ano anterior: só entre anos fechados (ano em andamento não se compara com ano fechado); valores nominais
   const doAno = (a: number) => doBloco.filter((r) => r.ano === a).sort((p, q) => q.mes - p.mes)[0];
   const antes = doAno(ano - 1), agora = doAno(ano);
   const variacao = !provisorio && antes && antes.mes === 12 && antes.arrecAteMes > Z && agora ? ((Number(agora.arrecAteMes) - Number(antes.arrecAteMes)) / Number(antes.arrecAteMes)) * 100 : null;
-  const porMes = doBloco.filter((r) => r.ano === ano).sort((a, b) => a.mes - b.mes).map((r) => ({ rotulo: MES_CURTO[r.mes], valor: reais(r.arrecMes) }));
+  const porMes = doBloco.filter((r) => r.ano === ano).sort((a, b) => a.mes - b.mes).map((r) => ({ rotulo: MES_CURTO[r.mes], valor: reais(r.arrecMes), parcial: ano === hoje.ano && r.mes === hoje.mes }));
+  const temParcial = porMes.some((m) => m.parcial);
+  // unidade uma vez só no subtítulo, quando nenhum mês fica pequeno demais para aparecer em milhões
+  const emMilhoes = porMes.some((m) => Math.abs(m.valor) >= 1e6) && porMes.every((m) => m.valor === 0 || Math.abs(m.valor) >= 1e5);
   const link = (mud: Record<string, string>) => `?${new URLSearchParams({ ano: String(ano), mes: String(mes), bloco: bloco.k, ...mud })}`;
 
   return (
@@ -78,7 +83,7 @@ export default async function Receita({ searchParams }: { searchParams: { ano?: 
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="cartao"><h2 className="font-semibold">Arrecadado por ano · {bloco.nome.toLowerCase()}</h2><p className="text-xs text-slate-500 mb-1">Clique em um ano para ver só os números dele. * ano em andamento: não é comparável com ano fechado. Valores nominais.</p><GraficoColunas titulo="Arrecadado no ano" itens={porAno} />{anos.length < 2 && <p className="text-xs text-slate-500 mt-1">O histórico dos anos anteriores aparece depois da carga inicial.</p>}</section>
-        <section className="cartao"><h2 className="font-semibold mb-2">Mês a mês em {ano}</h2><GraficoColunas titulo="Arrecadado no mês" itens={porMes} /></section>
+        <section className="cartao"><h2 className="font-semibold">Mês a mês em {ano}</h2><p className="text-xs text-slate-500 mb-1">{bloco.nome}{emMilhoes ? ', em R$ milhões' : ''}.{temParcial ? ' * mês em andamento.' : ''}</p><GraficoColunas titulo="Arrecadado no mês" itens={porMes} milhoes={emMilhoes} /></section>
       </div>
 
       {resumo && (

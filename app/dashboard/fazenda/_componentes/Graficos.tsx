@@ -1,6 +1,6 @@
 'use client';
 // Gráficos do Compliance: SVG leve, com leitura por mouse, toque e teclado. Valores em reais.
-import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { COR_SERIE } from '@/lib/financas/painel/cores';
 
@@ -118,16 +118,19 @@ function ValorDaColuna({ x, base, texto, duas, abaixo, forte }: { x: number; bas
 /**
  * Colunas. Com `href` em cada item, a coluna vira escolha: clicar (ou Enter na coluna lida pelas setas) abre o endereço,
  * e `ativo` marca a escolhida (as demais ficam mais claras).
+ * `parcial` hachura a coluna e põe * no rótulo. Com `milhoes`, o topo das colunas mostra só o número, em milhões.
  */
-export function GraficoColunas({ itens, titulo, sinal = false, altura = 200 }: { itens: { rotulo: string; valor: number; href?: string; ativo?: boolean }[]; titulo: string; sinal?: boolean; altura?: number }) {
+export function GraficoColunas({ itens, titulo, sinal = false, altura = 200, milhoes = false }: { itens: { rotulo: string; valor: number; href?: string; ativo?: boolean; parcial?: boolean }[]; titulo: string; sinal?: boolean; altura?: number; milhoes?: boolean }) {
   const router = useRouter();
+  const hachura = `hachura-${useId().replace(/:/g, '')}`;
+  const noTopo = (v: number) => (milhoes ? (v / 1e6).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) : curto(v));
   const temAtivo = itens.some((x) => x.ativo);
   const [ref, w] = useLargura();
   const [i, setI] = useState<number | null>(null);
   const n = itens.length;
   // valor no topo de cada coluna: se não couber numa linha, o número fica em cima e a unidade (mi, bi) embaixo
   const faixaPrevista = (w - 58 - 8) / Math.max(1, n);
-  const emDuasLinhas = itens.some((x) => curto(x.valor).length * 5.8 > faixaPrevista - 2);
+  const emDuasLinhas = itens.some((x) => noTopo(x.valor).length * 5.8 > faixaPrevista - 2);
   const folga = emDuasLinhas ? 26 : 14, temNegativo = itens.some((x) => x.valor < 0);
   const m = { e: 58, d: 8, t: 8 + folga, b: 24 + (temNegativo ? folga : 0) };
   // a altura cresce junto com a folga, para as colunas não encolherem
@@ -152,6 +155,7 @@ export function GraficoColunas({ itens, titulo, sinal = false, altura = 200 }: {
   return (
     <div ref={ref} className="relative outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 rounded" tabIndex={0} role="img" aria-label={`${titulo}. Use as setas para ler cada coluna.`} onKeyDown={teclas} onBlur={() => setI(null)} onPointerLeave={() => setI(null)}>
       <svg width={w} height={alt} className="block">
+        <defs><pattern id={hachura} width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill={COR_SERIE[0]} /></pattern></defs>
         {[1, 0.5].map((f) => (
           <g key={f}>
             <line x1={m.e} x2={w - m.d} y1={Y(maxP * f)} y2={Y(maxP * f)} stroke={GRADE} />
@@ -165,15 +169,15 @@ export function GraficoColunas({ itens, titulo, sinal = false, altura = 200 }: {
           return (
             <g key={x.rotulo} onPointerEnter={() => setI(k)} onPointerDown={() => setI(k)} onClick={x.href ? () => router.push(x.href!, { scroll: false }) : undefined} style={x.href ? { cursor: 'pointer' } : undefined}>
               <rect x={m.e + faixa * k} y={m.t} width={faixa} height={alt - m.t - m.b} fill="transparent" />
-              <path d={coluna(x.valor, cx)} fill={x.valor < 0 ? '#d03b3b' : COR_SERIE[0]} opacity={temAtivo && !x.ativo ? 0.4 : i === null || i === k ? 1 : 0.55} />
-              <ValorDaColuna x={cx} base={Y(x.valor)} texto={curto(x.valor)} duas={emDuasLinhas} abaixo={x.valor < 0} forte={!!x.ativo} />
-              <text x={cx} y={alt - 7} textAnchor="middle" fontSize="11" fontWeight={x.ativo ? 700 : 400} fill={x.ativo ? '#0f172a' : TEXTO}>{x.rotulo}</text>
+              <path d={coluna(x.valor, cx)} fill={x.parcial ? `url(#${hachura})` : x.valor < 0 ? '#d03b3b' : COR_SERIE[0]} stroke={x.parcial ? COR_SERIE[0] : undefined} opacity={temAtivo && !x.ativo ? 0.4 : i === null || i === k ? 1 : 0.55} />
+              <ValorDaColuna x={cx} base={Y(x.valor)} texto={noTopo(x.valor)} duas={emDuasLinhas} abaixo={x.valor < 0} forte={!!x.ativo} />
+              <text x={cx} y={alt - 7} textAnchor="middle" fontSize="11" fontWeight={x.ativo ? 700 : 400} fill={x.ativo ? '#0f172a' : TEXTO}>{x.rotulo}{x.parcial ? '*' : ''}</text>
             </g>
           );
         })}
         <line x1={m.e} x2={w - m.d} y1={Y(0)} y2={Y(0)} stroke={EIXO} />
       </svg>
-      {i !== null && <Dica x={m.e + faixa * (i + 0.5)} w={w} titulo={itens[i].rotulo} linhas={[{ nome: titulo, valor: cheio(itens[i].valor) }]} />}
+      {i !== null && <Dica x={m.e + faixa * (i + 0.5)} w={w} titulo={`${itens[i].rotulo}${itens[i].parcial ? ' (em andamento)' : ''}`} linhas={[{ nome: titulo, valor: cheio(itens[i].valor) }]} />}
     </div>
   );
 }

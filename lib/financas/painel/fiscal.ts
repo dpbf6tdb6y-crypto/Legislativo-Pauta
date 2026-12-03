@@ -142,6 +142,26 @@ const linha = (c: ContaReceita): LinhaReceita => ({
   arrecadado: c.arrecAteMes, arrecadadoBp: razaoBp(c.arrecAteMes, c.previstoAtual),
 });
 
+/**
+ * Uma única linha totalizadora por (ano, mês) do bloco ('1' correntes, '2' capital, '9' deduções).
+ * Nas deduções o portal traz 90000000000 e, abaixo dela, 91000000000: vale a de cima; a outra só entra se ela faltar.
+ */
+export function totalizadorPorMes<T extends { ano: number; mes: number; contaCod: string }>(linhas: T[], digito: string): T[] {
+  const porMes = new Map<string, T>();
+  for (const l of linhas) {
+    if (!l.contaCod.startsWith(digito)) continue;
+    const chave = `${l.ano}-${l.mes}`, atual = porMes.get(chave);
+    if (!atual || l.contaCod < atual.contaCod) porMes.set(chave, l);
+  }
+  return [...porMes.values()];
+}
+
+/** Ano e mês do calendário no horário de Brasília (o servidor pode estar em UTC). */
+export function anoMesDeHoje(hoje = new Date()): { ano: number; mes: number } {
+  const [ano, mes] = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit' }).format(hoje).split('-').map(Number);
+  return { ano, mes };
+}
+
 /** contas de UM mês (valores acumulados até o mês) */
 export function resumoReceita(ano: number, mes: number, contas: ContaReceita[], nFontes = 8): ResumoReceita | null {
   if (!contas.length) return null;
