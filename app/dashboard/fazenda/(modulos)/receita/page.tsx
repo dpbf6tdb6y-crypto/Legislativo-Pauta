@@ -76,9 +76,9 @@ export default async function Receita({ searchParams }: { searchParams: { ano?: 
 
       <div className="grid gap-3 grid-cols-2 lg:grid-cols-4">
         <Numero titulo="Arrecadado" valor={brlCurto(total)} detalhe={<>{brl(total)}{variacao !== null && <><br />{variacao >= 0 ? '+' : '−'}{Math.abs(variacao).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}% sobre {ano - 1} (nominal)</>}</>} />
-        <Numero titulo="Previsto atualizado" valor={brlCurto(raiz?.previstoAtual ?? Z)} detalhe={`${pct(total, raiz?.previstoAtual ?? Z)} do previsto`} />
-        <Numero titulo="Receita líquida do município" valor={brlCurto(resumo?.liquida.arrecadado ?? Z)} detalhe="corrente + capital − deduções" />
-        <Numero titulo="Maior fonte" valor={maior ? brlCurto(maior.arrecAteMes) : '—'} detalhe={maior ? `${maior.nome} · ${pct(maior.arrecAteMes, total)}` : ''} />
+        <Numero titulo="Previsto atualizado" valor={brlCurto(raiz?.previstoAtual ?? Z)} detalhe={<>{brl(raiz?.previstoAtual ?? Z)}<br />{pct(total, raiz?.previstoAtual ?? Z)} do previsto</>} />
+        <Numero titulo="Receita líquida do município" valor={brlCurto(resumo?.liquida.arrecadado ?? Z)} detalhe={<>{brl(resumo?.liquida.arrecadado ?? Z)}<br />corrente + capital − deduções</>} />
+        <Numero titulo="Maior fonte" valor={maior ? brlCurto(maior.arrecAteMes) : '—'} detalhe={maior ? <>{brl(maior.arrecAteMes)}<br />{maior.nome} · {pct(maior.arrecAteMes, total)}</> : ''} />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
