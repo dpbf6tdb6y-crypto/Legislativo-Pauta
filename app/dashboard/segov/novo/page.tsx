@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { useToast } from '@/contexts/toast'
+import RegimePrazo from '../_components/RegimePrazo'
 
 const TIPOS = ['PL', 'PLC', 'PDL', 'RES', 'PELO']
 const STATUS_LIST = ['Aguardando', 'Em análise', 'Aprovado', 'Rejeitado', 'Arquivado', 'Retirado']
@@ -15,7 +16,8 @@ export default function NovoSeggovPage() {
   const [salvando, setSalvando] = useState(false)
   const [form, setForm] = useState({
     numero: '', ano: String(new Date().getFullYear()), tipo: 'PL',
-    ementa: '', vereadorId: '', status: 'Aguardando', dataEnvio: '', observacao: ''
+    ementa: '', vereadorId: '', status: 'Aguardando', dataEnvio: '', observacao: '',
+    regimeTramitacao: 'ordinaria', prazoInicio: '', prazoDias: '',
   })
 
   useEffect(() => {
@@ -117,6 +119,11 @@ export default function NovoSeggovPage() {
             <input type="date" value={form.dataEnvio} onChange={e => set('dataEnvio', e.target.value)}
               className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-800/30" />
           </div>
+        </div>
+
+        <div className="border-t border-gray-100 pt-4">
+          <RegimePrazo valor={form} onChange={set}
+            inputClass="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-800/30" />
         </div>
 
         <div>

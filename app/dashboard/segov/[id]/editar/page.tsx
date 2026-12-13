@@ -7,6 +7,7 @@ import { useTopbar } from '@/contexts/topbar'
 import { buscarVereadorPorNome, splitAutoresTexto } from '@/lib/vereador-match'
 import { derivarStatusSegov } from '@/lib/segov-status'
 import { chavesDoConjunto } from '@/lib/fluxo-conjunto'
+import RegimePrazo from '../../_components/RegimePrazo'
 
 const TIPOS = ['PL', 'PLC', 'PDL', 'RES', 'PELO']
 const STATUS_LIST = ['Aguardando', 'Em análise', 'Aprovado', 'Sancionado', 'Promulgado', 'Rejeitado', 'Arquivado', 'Retirado']
@@ -171,6 +172,7 @@ export default function EditarSeggovPage() {
     numero: '', ano: String(new Date().getFullYear()), tipo: 'PL',
     ementa: '', status: 'Aguardando', dataEnvio: '',
     observacao: '', parecerComissao: '', proxComissao: '',
+    regimeTramitacao: 'ordinaria', prazoInicio: '', prazoDias: '',
   })
   const [autores, setAutores] = useState<Autor[]>([])
   const [fluxo, setFluxo] = useState<FluxoState>({})
@@ -208,6 +210,9 @@ export default function EditarSeggovPage() {
           observacao: item.observacao || '',
           parecerComissao: item.parecerComissao || '',
           proxComissao: item.proxComissao || '',
+          regimeTramitacao: item.regimeTramitacao || 'ordinaria',
+          prazoInicio: item.prazoInicio ? item.prazoInicio.split('T')[0] : '',
+          prazoDias: item.prazoDias != null ? String(item.prazoDias) : '',
         })
         if (item.fluxo && typeof item.fluxo === 'object') {
           setFluxo(item.fluxo as FluxoState)
@@ -1288,6 +1293,8 @@ export default function EditarSeggovPage() {
           <textarea required rows={6} value={form.ementa} onChange={e => set('ementa', e.target.value)}
             className={`${inp} resize-none`} />
         </div>
+
+        <RegimePrazo valor={form} onChange={set} inputClass={inp} />
 
         {/* ─── FLUXO DE TRAMITAÇÃO ─── */}
         <div className="border-t border-gray-100 pt-5">

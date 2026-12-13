@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { temPermissao } from "@/lib/permissoes";
+import { camposRegime } from "@/lib/regime-tramitacao";
 
 export async function GET(req: Request) {
   const session = await getServerSession(authOptions);
@@ -45,6 +46,7 @@ export async function POST(req: Request) {
       status: body.status || "Aguardando",
       dataEnvio: body.dataEnvio ? new Date(body.dataEnvio) : null,
       observacao: body.observacao || null,
+      ...camposRegime(body),
     },
     include: { vereador: true },
   });

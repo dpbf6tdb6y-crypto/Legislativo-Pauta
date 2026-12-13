@@ -13,6 +13,7 @@ import { usePermissao } from '@/lib/usePermissao'
 import { useSession } from 'next-auth/react'
 import PesquisaProposicoes, { type FiltrosPesquisa } from './_components/PesquisaProposicoes'
 import { chavesDoConjunto } from '@/lib/fluxo-conjunto'
+import { calcularPrazo, textoPrazo, rotuloRegime } from '@/lib/regime-tramitacao'
 
 const FLUXO_DEF = [
   { key: 'protocolado',         labelCurto: 'Prot.'    },
@@ -832,6 +833,18 @@ export default function SeggovPage() {
                       <span className={`text-xs px-2.5 py-0.5 rounded-full font-semibold ${STATUS_COR[item.status] || 'bg-gray-100 text-gray-700'}`}>
                         {item.status}
                       </span>
+                      {item.regimeTramitacao && item.regimeTramitacao !== 'ordinaria' && (
+                        <span className={`text-xs px-2 py-0.5 rounded-full font-semibold ${item.regimeTramitacao.startsWith('urgencia') ? 'bg-orange-100 text-orange-700' : 'bg-purple-100 text-purple-700'}`}>
+                          {rotuloRegime(item.regimeTramitacao)}
+                        </span>
+                      )}
+                      {(() => {
+                        if (['Aprovado', 'Rejeitado', 'Arquivado', 'Retirado', 'Sancionado', 'Promulgado'].includes(item.status)) return null
+                        const prazo = calcularPrazo(item.regimeTramitacao, item.prazoInicio, item.prazoDias)
+                        if (!prazo) return null
+                        const cor = prazo.situacao === 'vencido' ? 'text-red-600' : prazo.situacao === 'vence_hoje' ? 'text-yellow-600' : 'text-gray-500'
+                        return <span className={`text-xs font-semibold ${cor}`}>{textoPrazo(prazo)}</span>
+                      })()}
                       {pautadoDoneAt && (
                         <span className="text-xs text-gray-400">Pautado: {new Date(pautadoDoneAt).toLocaleDateString('pt-BR')}</span>
                       )}
