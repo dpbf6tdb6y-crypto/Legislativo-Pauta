@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation'
 import DashboardCharts from './DashboardCharts'
 import FiltroSituacaoAutor, { SituacaoAutor } from '@/app/components/FiltroSituacaoAutor'
 import FiltroPoder from '@/app/components/FiltroPoder'
+import { siglaDoTipo, nomeDoTipo } from '@/lib/pauta-camara'
 import { resolverAutores, situacaoAutores, ehPoderExecutivo } from '@/lib/vereador-match'
 
 const STATUS_LIST = [
@@ -207,7 +208,12 @@ export default function DashboardPage() {
       .sort((a, b) => b.total - a.total)
 
     const porTipoMap: Record<string, number> = {}
-    itensFiltrados.forEach(item => { porTipoMap[item.tipo] = (porTipoMap[item.tipo] || 0) + 1 })
+    // Nome por extenso no gráfico; "PL" e "Projeto de Lei Ordinária" somam juntos
+    itensFiltrados.forEach(item => {
+      const sigla = siglaDoTipo(item.tipo)
+      const nome = sigla ? nomeDoTipo(sigla) : item.tipo
+      porTipoMap[nome] = (porTipoMap[nome] || 0) + 1
+    })
     const porTipo = Object.entries(porTipoMap)
       .map(([tipo, total]) => ({ tipo, total }))
       .sort((a, b) => b.total - a.total)
