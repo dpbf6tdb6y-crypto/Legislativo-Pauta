@@ -82,10 +82,10 @@ export default function DashboardCharts({
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-2 gap-3 items-start">
+      <div className="grid grid-cols-2 print:grid-cols-1 gap-3 items-start">
 
         {/* ── Tendência por Ano — Executivo vs Vereadores ── */}
-        <div className="bg-white border border-slate-200 rounded-md p-4">
+        <div className="bg-white border border-slate-200 rounded-md p-4 print:break-inside-avoid">
           <p className="text-sm font-semibold text-slate-900 mb-2">
             Matérias por Ano — Executivo x Vereadores
           </p>
@@ -121,7 +121,7 @@ export default function DashboardCharts({
         </div>
 
         {/* ── Distribuição por Tipo ── */}
-        <div className="bg-white border border-slate-200 rounded-md p-4">
+        <div className="bg-white border border-slate-200 rounded-md p-4 print:break-inside-avoid">
           <p className="text-sm font-semibold text-slate-900 mb-2">
             Proposições por Tipo
           </p>
@@ -149,14 +149,14 @@ export default function DashboardCharts({
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 items-start">
+      <div className="grid grid-cols-2 print:grid-cols-1 gap-3 items-start">
 
         {/* ── Vereador ── */}
-        <div className="bg-white border border-slate-200 rounded-md p-4">
+        <div className="bg-white border border-slate-200 rounded-md p-4 print:break-inside-avoid">
           <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
             <p className="text-sm font-semibold text-slate-900">
               Proposições por Vereador
-              <span className="ml-1 normal-case font-normal text-slate-400 text-xs">— clique para detalhar</span>
+              <span className="ml-1 normal-case font-normal text-slate-400 text-xs print:hidden">— clique para detalhar</span>
             </p>
           </div>
           {porVereador.length === 0 ? (
@@ -207,13 +207,13 @@ export default function DashboardCharts({
         </div>
 
         {/* ── Executivo ── */}
-        <div className="bg-white border border-slate-200 rounded-md p-4">
+        <div className="bg-white border border-slate-200 rounded-md p-4 print:break-inside-avoid">
           <div className="flex items-baseline gap-2 mb-2">
             <p className="text-sm font-semibold text-slate-900">
               Proposições do Poder Executivo
             </p>
             <span className="text-lg font-semibold tabular-nums" style={{ color: COR_EXECUTIVO }}>{totalExecutivo}</span>
-            <span className="ml-1 normal-case text-xs font-normal text-slate-400">— clique para detalhar</span>
+            <span className="ml-1 normal-case text-xs font-normal text-slate-400 print:hidden">— clique para detalhar</span>
           </div>
           {totalExecutivo === 0 ? (
             <p className="text-gray-400 text-sm text-center py-10">Nenhuma proposição do Executivo</p>
