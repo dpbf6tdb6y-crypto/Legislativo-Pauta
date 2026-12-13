@@ -1,6 +1,7 @@
 #!/bin/bash
 # Publica a versão da main no servidor (VPS, Docker). Quem chama:
-#   - o GitHub Actions, por SSH, depois que os testes passam (o commit chega em SSH_ORIGINAL_COMMAND);
+#   - o serviço segov-deploy-webhook (scripts/deploy/segov-deploy-webhook.py), a pedido do GitHub Actions
+#     depois que os testes passam (o commit chega como 1º argumento);
 #   - uma pessoa no servidor: bash /app-segov/scripts/deploy/publicar.sh   (publica a main atual)
 #
 # Ordem: conferências → cópia do banco → guarda a versão no ar → baixa o código → monta → reinicia → confere.
