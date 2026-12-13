@@ -18,53 +18,22 @@ export type ProposicaoResumo = {
   isExec: boolean
 }
 
+// Mesma paleta sóbria das situações no topo do Dashboard
 const STATUS_COR: Record<string, string> = {
-  'Aguardando':  '#f59e0b', // âmbar
-  'Em análise':  '#3b82f6', // azul (logo)
-  'Aprovado':    '#22c55e', // verde (logo)
-  'Sancionado':  '#06b6d4', // ciano
-  'Promulgado':  '#10b981', // esmeralda
-  'Rejeitado':   '#ef4444', // vermelho
-  'Arquivado':   '#94a3b8', // slate
-  'Retirado':    '#f97316', // laranja (logo)
+  'Aguardando':  '#b8902a',
+  'Em análise':  '#3b5578',
+  'Aprovado':    '#4f8a5b',
+  'Sancionado':  '#2f6b3f',
+  'Promulgado':  '#1d4a2b',
+  'Rejeitado':   '#8f2a2a',
+  'Arquivado':   '#8a8f98',
+  'Retirado':    '#a3683a',
 }
 
-const STATUS_CHIP: Record<string, string> = {
-  'Aguardando':  'bg-yellow-50 text-yellow-700 border-yellow-200',
-  'Em análise':  'bg-blue-50 text-blue-700 border-blue-200',
-  'Aprovado':    'bg-green-50 text-green-700 border-green-200',
-  'Sancionado':  'bg-cyan-50 text-cyan-700 border-cyan-200',
-  'Promulgado':  'bg-emerald-50 text-emerald-700 border-emerald-200',
-  'Rejeitado':   'bg-red-50 text-red-700 border-red-200',
-  'Arquivado':   'bg-gray-50 text-gray-600 border-gray-200',
-  'Retirado':    'bg-orange-50 text-orange-700 border-orange-200',
-}
-
-const TIPO_COR: Record<string, string> = {
-  PL: 'bg-blue-100 text-blue-800', PLC: 'bg-indigo-100 text-indigo-800',
-  PDL: 'bg-violet-100 text-violet-800', REQ: 'bg-amber-100 text-amber-800',
-  IND: 'bg-teal-100 text-teal-800', MOC: 'bg-pink-100 text-pink-800',
-}
-
-// Paleta baseada nas cores da logomarca: laranja → roxo → azul → verde
-const VEREADOR_CORES = [
-  '#f97316', // laranja (logo)
-  '#a855f7', // roxo   (logo)
-  '#3b82f6', // azul   (logo)
-  '#22c55e', // verde  (logo)
-  '#f59e0b', // âmbar
-  '#7c3aed', // violeta
-  '#0ea5e9', // céu
-  '#10b981', // esmeralda
-  '#ef4444', // vermelho
-  '#6366f1', // índigo
-  '#ec4899', // rosa
-  '#14b8a6', // teal
-  '#d946ef', // fúcsia
-  '#84cc16', // lima
-  '#0d9488', // ciano-escuro
-  '#8b5cf6', // lilás
-]
+// Barras de ranking num tom só; a cor não carrega informação, o comprimento sim
+const COR_BARRA = '#3b5578'
+const COR_VEREADORES = '#3b5578'
+const COR_EXECUTIVO = '#7a1f1f'
 
 type Filtro = { tipo: 'vereador' | 'executivo'; valor: string; vereadorId?: string | null } | null
 
@@ -132,22 +101,22 @@ export default function DashboardCharts({
                   labelFormatter={(l) => `Ano ${l}`}
                   contentStyle={{ fontSize: 11, borderRadius: 8 }}
                 />
-                <Line type="monotone" dataKey="vereadores" name="Vereadores" stroke="#3b82f6" strokeWidth={2.5}
-                  dot={{ r: 3, fill: '#3b82f6' }} activeDot={{ r: 5 }}>
+                <Line type="monotone" dataKey="vereadores" name="Vereadores" stroke={COR_VEREADORES} strokeWidth={2.5}
+                  dot={{ r: 3, fill: COR_VEREADORES }} activeDot={{ r: 5 }}>
                   <LabelList dataKey="vereadores" position="top" offset={10}
-                    style={{ fontSize: 11, fontWeight: 700, fill: '#2563eb' }} />
+                    style={{ fontSize: 11, fontWeight: 700, fill: COR_VEREADORES }} />
                 </Line>
-                <Line type="monotone" dataKey="executivo" name="Executivo" stroke="#a855f7" strokeWidth={2.5}
-                  dot={{ r: 3, fill: '#a855f7' }} activeDot={{ r: 5 }}>
+                <Line type="monotone" dataKey="executivo" name="Executivo" stroke={COR_EXECUTIVO} strokeWidth={2.5}
+                  dot={{ r: 3, fill: COR_EXECUTIVO }} activeDot={{ r: 5 }}>
                   <LabelList dataKey="executivo" position="bottom" offset={10}
-                    style={{ fontSize: 11, fontWeight: 700, fill: '#9333ea' }} />
+                    style={{ fontSize: 11, fontWeight: 700, fill: COR_EXECUTIVO }} />
                 </Line>
               </LineChart>
             </ResponsiveContainer>
           )}
           <div className="flex items-center gap-4 justify-center mt-1">
-            <span className="flex items-center gap-1.5 text-xs text-gray-500"><span className="w-2.5 h-2.5 rounded-full bg-blue-500 inline-block" />Vereadores</span>
-            <span className="flex items-center gap-1.5 text-xs text-gray-500"><span className="w-2.5 h-2.5 rounded-full bg-purple-500 inline-block" />Executivo</span>
+            <span className="flex items-center gap-1.5 text-xs text-gray-500"><span className="w-2.5 h-2.5 inline-block" style={{ background: COR_VEREADORES }} />Vereadores</span>
+            <span className="flex items-center gap-1.5 text-xs text-gray-500"><span className="w-2.5 h-2.5 inline-block" style={{ background: COR_EXECUTIVO }} />Executivo</span>
           </div>
         </div>
 
@@ -163,14 +132,14 @@ export default function DashboardCharts({
               <BarChart data={porTipo} layout="vertical" margin={{ left: 8, right: 44, top: 2, bottom: 2 }}>
                 <CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#f0f0f0" />
                 <XAxis type="number" allowDecimals={false} hide />
-                <YAxis type="category" dataKey="tipo" width={170} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
+                <YAxis type="category" dataKey="tipo" width={230} tick={{ fontSize: 10 }} tickLine={false} axisLine={false} />
                 <Tooltip
                   formatter={(v: number) => [`${v} proposição(ões)`, 'Total']}
                   contentStyle={{ fontSize: 11, borderRadius: 8 }}
                 />
-                <Bar dataKey="total" radius={[0, 4, 4, 0]} maxBarSize={20}>
+                <Bar dataKey="total" radius={[0, 2, 2, 0]} maxBarSize={20}>
                   {porTipo.map((entry, i) => (
-                    <Cell key={i} fill={VEREADOR_CORES[i % VEREADOR_CORES.length]} />
+                    <Cell key={i} fill={COR_BARRA} />
                   ))}
                   <LabelList dataKey="total" position="right" style={{ fontSize: 11, fontWeight: 700, fill: '#374151' }} />
                 </Bar>
@@ -187,7 +156,7 @@ export default function DashboardCharts({
           <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
             <p className="text-sm font-semibold text-slate-900">
               Proposições por Vereador
-              <span className="ml-1 normal-case font-normal text-gray-300">— clique para detalhar</span>
+              <span className="ml-1 normal-case font-normal text-slate-400 text-xs">— clique para detalhar</span>
             </p>
           </div>
           {porVereador.length === 0 ? (
@@ -211,7 +180,7 @@ export default function DashboardCharts({
                 />
                 <Bar
                   dataKey="total"
-                  radius={[0, 4, 4, 0]}
+                  radius={[0, 2, 2, 0]}
                   maxBarSize={22}
                   cursor="pointer"
                   onClick={(data) => clicarVereador(data)}
@@ -222,7 +191,7 @@ export default function DashboardCharts({
                     return (
                     <Cell
                       key={i}
-                      fill={VEREADOR_CORES[i % VEREADOR_CORES.length]}
+                      fill={COR_BARRA}
                       opacity={algumSelecionado && !selecionado ? 0.25 : 1}
                     />
                   )})}
@@ -243,8 +212,8 @@ export default function DashboardCharts({
             <p className="text-sm font-semibold text-slate-900">
               Proposições do Poder Executivo
             </p>
-            <span className="text-lg font-bold text-purple-700">{totalExecutivo}</span>
-            <span className="ml-1 normal-case text-xs font-normal text-gray-300">— clique para detalhar</span>
+            <span className="text-lg font-semibold tabular-nums" style={{ color: COR_EXECUTIVO }}>{totalExecutivo}</span>
+            <span className="ml-1 normal-case text-xs font-normal text-slate-400">— clique para detalhar</span>
           </div>
           {totalExecutivo === 0 ? (
             <p className="text-gray-400 text-sm text-center py-10">Nenhuma proposição do Executivo</p>
@@ -322,11 +291,11 @@ export default function DashboardCharts({
                   {detalhes.map(p => (
                     <div key={p.id} className="px-4 py-3 hover:bg-gray-50 transition">
                       <div className="flex items-center gap-2 flex-wrap mb-1">
-                        <span className={`text-xs font-bold px-1.5 py-0.5 rounded ${TIPO_COR[p.tipo] || 'bg-gray-100 text-gray-700'}`}>
+                        <span className={`text-xs font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700`}>
                           {p.tipo}
                         </span>
                         <span className="text-sm font-semibold text-gray-800">{p.numero}/{p.ano}</span>
-                        <span className={`text-xs border px-2 py-0.5 rounded font-medium ml-auto ${STATUS_CHIP[p.status] || 'bg-gray-50 text-gray-600 border-gray-200'}`}>
+                        <span className={`text-xs border px-2 py-0.5 rounded font-medium ml-auto bg-white text-slate-700 border-slate-300`}>
                           {p.status}
                         </span>
                       </div>
