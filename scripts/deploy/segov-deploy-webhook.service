@@ -1,0 +1,22 @@
+# Instalar em /etc/systemd/system/segov-deploy-webhook.service
+#
+# ATENÇÃO: a linha Environment=SEGOV_DEPLOY_SECRET abaixo está com um MARCADOR.
+# O valor real nunca entra no repositório (que é público). Ver
+# scripts/deploy/LEIA-ME.md para gerar e instalar sem colar nada no terminal.
+#
+# Para olhar o serviço sem mostrar o segredo:
+#   systemctl cat segov-deploy-webhook | grep -v SEGOV_DEPLOY_SECRET
+
+[Unit]
+Description=SEGOV deploy webhook listener (segov.gavix.tech/deploy-webhook)
+After=network.target docker.service
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/segov-deploy-webhook.py
+Environment=SEGOV_DEPLOY_SECRET=COLOCAR_O_SEGREDO_AQUI
+Environment=HOME=/root
+Restart=always
+User=root
+
+[Install]
+WantedBy=multi-user.target

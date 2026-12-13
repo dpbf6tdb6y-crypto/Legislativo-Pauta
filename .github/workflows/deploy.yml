@@ -1,0 +1,118 @@
+name: Deploy VPS
+
+# Mesmo modelo do GAVIX (gavix.tech): o CI roda primeiro e, só se ele passar
+# num push na main, este workflow pede a publicação à VPS.
+#
+# O pedido vai por HTTPS para https://segov.gavix.tech/deploy-webhook/*, e não
+# por SSH: a porta 22 vinda dos computadores do GitHub é bloqueada em algum
+# ponto da rede da Hostinger (o GAVIX descobriu isso em 25/07/2026). Na VPS,
+# o Caddy repassa para o serviço segov-deploy-webhook (127.0.0.1:9092), que
+# roda scripts/deploy/publicar.sh: cópia do banco, montagem, reinício,
+# conferência e volta automática se a versão nova não responder.
+#
+# Fica desligado até a variável PUBLICAR_AUTOMATICO = sim existir.
+# Como ligar: scripts/deploy/LEIA-ME.md
+
+on:
+  workflow_run:
+    workflows: ['CI']
+    branches: [main]
+    types: [completed]
+  # Botão "Run workflow" na aba Actions: publica de novo o último commit da main
+  # (para quando a VPS ficou fora do ar na hora do push, por exemplo).
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publicar-producao
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    # Só push na main deste repositório, com o CI aprovado. O repositório é
+    # público: sem a conferência do evento e da origem, um PR vindo de um fork
+    # com um ramo chamado "main" também acionaria a publicação.
+    if: >-
+      vars.PUBLICAR_AUTOMATICO == 'sim' && (
+        github.event_name == 'workflow_dispatch' ||
+        (github.event.workflow_run.conclusion == 'success' &&
+         github.event.workflow_run.event == 'push' &&
+         github.event.workflow_run.head_repository.full_name == github.repository)
+      )
+    runs-on: ubuntu-latest
+    environment: producao
+    timeout-minutes: 45
+    env:
+      URL_WEBHOOK: https://segov.gavix.tech/deploy-webhook
+      SEGREDO: ${{ secrets.SEGOV_DEPLOY_SECRET }}
+    steps:
+      - name: Qual commit publicar
+        id: commit
+        env:
+          SHA_CI: ${{ github.event.workflow_run.head_sha }}
+          SHA_MANUAL: ${{ github.sha }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then sha="$SHA_MANUAL"; else sha="$SHA_CI"; fi
+          [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$GITHUB_EVENT_NAME" != "workflow_dispatch" ] \
+            || { echo "::error::Publique só a partir da main."; exit 1; }
+          [ -n "$SEGREDO" ] || { echo "::error::Falta o segredo SEGOV_DEPLOY_SECRET no ambiente producao."; exit 1; }
+          echo "Publicando $sha"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      # --connect-timeout curto + --retry: uma instabilidade pontual de rede
+      # não pode derrubar a publicação inteira (o GAVIX já passou por isso).
+      - name: Pedir a publicação à VPS
+        id: disparar
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          resposta=$(curl -f -sS -X POST "$URL_WEBHOOK/deploy?commit=$SHA" \
+            -H "X-Deploy-Secret: $SEGREDO" \
+            --connect-timeout 15 --retry 3 --retry-delay 15 --retry-all-errors)
+          echo "Resposta: $resposta"
+          id=$(echo "$resposta" | jq -r '.id')
+          [[ "$id" =~ ^[0-9]+$ ]] || { echo "::error::A VPS não devolveu um id de execução."; exit 1; }
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
+      - name: Aguardar cópia do banco, montagem e reinício
+        env:
+          ID: ${{ steps.disparar.outputs.id }}
+        run: |
+          # 140 x 15s = 35 minutos: até 15 min de fila (trava do publicar.sh)
+          # + cópia do banco + montagem. Cada consulta é rápida, então a
+          # Cloudflare não corta a conexão no meio.
+          for tentativa in $(seq 1 140); do
+            resp=$(curl -f -sS "$URL_WEBHOOK/status/deploy?id=$ID" \
+              -H "X-Deploy-Secret: $SEGREDO" \
+              --connect-timeout 15 --retry 3 --retry-delay 5 --retry-all-errors) || resp='{}'
+            estado=$(echo "$resp" | jq -r '.state // ""')
+            motivo=$(echo "$resp" | jq -r '.motivo // ""')
+            if [ "$estado" = "ok" ]; then
+              echo "$motivo"
+              echo "::notice title=SEGOV::$motivo"
+              exit 0
+            fi
+            if [ "$estado" = "fail" ]; then
+              echo "::error title=Publicação falhou::$motivo (detalhes na VPS: ~/segov-publicacao.log)"
+              exit 1
+            fi
+            echo "Em andamento: ${estado:-sem resposta} (tentativa $tentativa/140)..."
+            sleep 15
+          done
+          echo "::error::Não terminou em 35 minutos. Conferir na VPS: ~/segov-publicacao.log e journalctl -u segov-deploy-webhook"
+          exit 1
+
+      - name: Conferir que o sistema responde pela internet
+        run: |
+          for tentativa in 1 2 3 4 5 6; do
+            if curl -f -sS https://segov.gavix.tech/api/health; then
+              echo ""
+              echo "segov.gavix.tech respondendo normalmente."
+              exit 0
+            fi
+            echo "Ainda não respondeu (tentativa $tentativa), aguardando 10s..."
+            sleep 10
+          done
+          echo "::error::segov.gavix.tech não respondeu depois da publicação. Conferir o Caddy e o container na VPS."
+          exit 1
