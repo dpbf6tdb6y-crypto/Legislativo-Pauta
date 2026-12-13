@@ -495,7 +495,7 @@ export default function DashboardPage() {
       </section>
 
       {/* Situação das matérias — clique numa situação para filtrar o painel todo */}
-      <div className="grid grid-cols-1 xl:grid-cols-[3fr_2fr] print:grid-cols-2 gap-4 print:gap-3">
+      <div className="grid grid-cols-1 xl:grid-cols-2 print:grid-cols-2 gap-4 print:gap-3">
         <PainelSituacao
           titulo="Proposições por situação"
           total={stats.total}
@@ -610,7 +610,7 @@ function PainelSituacao({
         })}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-5 gap-y-3">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-4 gap-y-3">
         {grupos.map(g => {
           const soma = g.status.reduce((acc, s) => acc + (contagem[s] || 0), 0)
           return (
@@ -626,15 +626,15 @@ function PainelSituacao({
                   return (
                     <li key={s}>
                       <button type="button" onClick={() => onSelecionar(s)}
-                        className={`w-full flex items-center gap-2 px-1.5 py-1 -mx-1.5 rounded-sm text-left text-xs transition ${
+                        className={`w-full flex items-center gap-1.5 px-1.5 py-1 -mx-1.5 rounded-sm text-left text-xs transition ${
                           ativo ? 'bg-slate-900 text-white'
                             : selecionado ? 'text-slate-400 hover:text-slate-700 hover:bg-slate-50'
                             : 'text-slate-700 hover:bg-slate-100'
                         }`}>
                         <span className="w-2 h-2 flex-shrink-0" style={{ background: STATUS_COR[s] }} />
-                        <span className="flex-1 truncate">{s}</span>
-                        <span className={`tabular-nums w-8 text-right print:hidden ${ativo ? 'text-slate-300' : 'text-slate-400'}`}>{pct(n)}%</span>
-                        <span className={`tabular-nums w-7 text-right font-semibold ${n === 0 && !ativo ? 'text-slate-300' : ''}`}>{n}</span>
+                        <span className="flex-1 whitespace-nowrap">{s}</span>
+                        <span className={`tabular-nums text-[10px] w-7 flex-shrink-0 text-right print:hidden ${ativo ? 'text-slate-300' : 'text-slate-400'}`}>{pct(n)}%</span>
+                        <span className={`tabular-nums w-5 flex-shrink-0 text-right font-semibold ${n === 0 && !ativo ? 'text-slate-300' : ''}`}>{n}</span>
                       </button>
                     </li>
                   )
