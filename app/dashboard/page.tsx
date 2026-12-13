@@ -10,16 +10,27 @@ const STATUS_LIST = [
   'Aguardando', 'Em análise', 'Aprovado', 'Sancionado', 'Promulgado', 'Rejeitado', 'Arquivado', 'Retirado',
 ] as const
 
-const STATUS_STYLE: Record<string, { bg: string; text: string; border: string }> = {
-  'Aguardando':  { bg: 'bg-yellow-50',  text: 'text-yellow-700',  border: 'border-yellow-200'  },
-  'Em análise':  { bg: 'bg-blue-50',    text: 'text-blue-700',    border: 'border-blue-200'    },
-  'Aprovado':    { bg: 'bg-green-50',   text: 'text-green-700',   border: 'border-green-200'   },
-  'Sancionado':  { bg: 'bg-cyan-50',    text: 'text-cyan-700',    border: 'border-cyan-200'    },
-  'Promulgado':  { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' },
-  'Rejeitado':   { bg: 'bg-red-50',     text: 'text-red-700',     border: 'border-red-200'     },
-  'Arquivado':   { bg: 'bg-gray-50',    text: 'text-gray-600',    border: 'border-gray-200'    },
-  'Retirado':    { bg: 'bg-orange-50',  text: 'text-orange-700',  border: 'border-orange-200'  },
+// Cores sóbrias por situação: um tom por grupo (tramitação, aprovação, encerramento),
+// usadas só como marcador (quadradinho e barra), nunca como fundo de cartão.
+const STATUS_COR: Record<string, string> = {
+  'Aguardando':  '#b8902a',
+  'Em análise':  '#3b5578',
+  'Aprovado':    '#4f8a5b',
+  'Sancionado':  '#2f6b3f',
+  'Promulgado':  '#1d4a2b',
+  'Rejeitado':   '#8f2a2a',
+  'Arquivado':   '#8a8f98',
+  'Retirado':    '#a3683a',
 }
+
+// Situações agrupadas na ordem natural da tramitação
+const GRUPOS_STATUS: { titulo: string; status: string[] }[] = [
+  { titulo: 'Em tramitação', status: ['Aguardando', 'Em análise'] },
+  { titulo: 'Aprovadas', status: ['Aprovado', 'Sancionado', 'Promulgado'] },
+  { titulo: 'Encerradas', status: ['Rejeitado', 'Arquivado', 'Retirado'] },
+]
+
+const BORDO = '#7a1f1f'
 
 const ANO_ATUAL = new Date().getFullYear()
 
@@ -265,186 +276,164 @@ export default function DashboardPage() {
     chips.push({ label: `Autores: ${filtroSituacaoAutor === 'inativos' ? 'Inativos' : 'Todos'}`, onRemover: () => setFiltroSituacaoAutor('ativos') })
   }
 
+  const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0)
+  const totalResultado = stats.aprovadoFinal + stats.rejeitadoFinal + stats.tramitando
+
   return (
-    <div className="p-3 space-y-3">
-      {/* Header */}
-      <div className="flex items-baseline gap-2">
-        <h1 className="text-lg font-bold text-gray-800">Dashboard</h1>
-        <span className="text-gray-400 text-sm">— Visão geral do sistema legislativo</span>
-      </div>
-
-      {/* Breadcrumb de filtros ativos */}
-      {chips.length > 0 && (
-        <div className="flex items-center gap-1.5 flex-wrap">
-          {chips.map((c, i) => (
-            <span key={i} className="inline-flex items-center gap-1 text-xs font-medium bg-gray-800 text-white pl-2 pr-1 py-1 rounded-full">
-              {c.label}
-              <button onClick={c.onRemover} className="hover:bg-white/20 rounded-full p-0.5 transition">
-                <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            </span>
-          ))}
-          <button onClick={limparFiltros} className="text-xs text-gray-500 hover:text-red-600 font-medium underline transition">
-            Limpar tudo
-          </button>
+    <div className="p-3 md:p-4 space-y-4 text-slate-800">
+      {/* Cabeçalho */}
+      <header className="flex items-end justify-between gap-3 border-b border-slate-300 pb-2">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.16em] text-slate-500">Visão geral do sistema legislativo</p>
+          <h1 className="text-xl font-semibold text-slate-900 leading-tight">Dashboard</h1>
         </div>
-      )}
+        {loading && <span className="text-xs text-slate-400">Carregando…</span>}
+      </header>
 
-      {/* Filtros */}
-      <div className="bg-white rounded-xl shadow-sm px-3 py-2 flex items-center gap-2 flex-wrap">
-        {filtrosAtivos && (
-          <button onClick={limparFiltros} title="Limpar filtros" className="text-gray-400 hover:text-red-600 transition flex-shrink-0">
-            <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-            </svg>
-          </button>
-        )}
+      {/* Filtros, agrupados por assunto */}
+      <section className="bg-white border border-slate-200 rounded-md">
+        <div className="flex flex-wrap items-stretch divide-x divide-slate-200">
+          <FiltroGrupo rotulo="Período">
+            <select value={filtroAno} onChange={e => setFiltroAno(e.target.value)}
+              className="border border-slate-300 rounded-sm bg-white px-2 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-slate-600">
+              <option value="">Todos os anos</option>
+              {anosDisponiveis.map(a => <option key={a} value={a}>{a}</option>)}
+            </select>
+          </FiltroGrupo>
 
-        <select value={filtroAno} onChange={e => setFiltroAno(e.target.value)}
-          className="border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gray-400">
-          <option value="">Todos os anos</option>
-          {anosDisponiveis.map(a => <option key={a} value={a}>{a}</option>)}
-        </select>
+          <FiltroGrupo rotulo="Tipo de proposição">
+            <select value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)}
+              className="border border-slate-300 rounded-sm bg-white px-2 py-1.5 text-xs text-slate-700 focus:outline-none focus:border-slate-600 max-w-[16rem]">
+              <option value="">Todos os tipos</option>
+              {tiposProposicao.map(t => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+            </select>
+          </FiltroGrupo>
 
-        <select value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)}
-          className="border border-gray-200 rounded px-2 py-1.5 text-xs focus:outline-none focus:ring-1 focus:ring-gray-400">
-          <option value="">Todos os tipos de proposição</option>
-          {tiposProposicao.map(t => <option key={t.id} value={t.nome}>{t.nome}</option>)}
-        </select>
+          <FiltroGrupo rotulo="Origem">
+            <FiltroPoder value={filtroOrigem} onChange={setFiltroOrigem} />
+          </FiltroGrupo>
 
-        <FiltroPoder value={filtroOrigem} onChange={setFiltroOrigem} />
-
-        {/* Filtro de vereador — multi-seleção com checkbox (respeita o filtro Ativos/Inativos/Todos do topo) */}
-        <div className="relative">
-          <button onClick={() => setPainelVereadorAberto(v => !v)}
-            className={`border rounded px-2 py-1.5 text-xs flex items-center gap-1.5 transition ${
-              filtroVereadorIds.size > 0 ? 'border-gray-800 bg-gray-800 text-white' : 'border-gray-200 text-gray-600 hover:border-gray-300'
-            }`}>
-            Vereador{filtroVereadorIds.size > 0 ? ` (${filtroVereadorIds.size})` : ''}
-            <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-            </svg>
-          </button>
-          {painelVereadorAberto && (
-            <div className="absolute z-20 mt-1 w-72 bg-white rounded-lg shadow-lg border border-gray-200 p-2">
-              <div className="max-h-56 overflow-y-auto space-y-0.5">
-                {vereadoresListados.map(v => (
-                  <label key={v.id} className="flex items-center gap-2 px-1.5 py-1 rounded hover:bg-gray-50 cursor-pointer text-xs">
-                    <input type="checkbox" checked={filtroVereadorIds.has(v.id)} onChange={() => toggleVereador(v.id)}
-                      className="w-3.5 h-3.5 accent-gray-800" />
-                    <span className={v.ativo ? 'text-gray-700' : 'text-gray-400'}>{v.apelido || v.nome}{!v.ativo && ' (inativo)'}</span>
-                  </label>
-                ))}
-                {vereadoresListados.length === 0 && <p className="text-xs text-gray-400 text-center py-2">Nenhum vereador</p>}
-              </div>
-              {filtroVereadorIds.size > 0 && (
-                <button onClick={() => setFiltroVereadorIds(new Set())}
-                  className="w-full mt-2 text-xs text-red-600 font-medium hover:underline">
-                  Limpar seleção ({filtroVereadorIds.size})
+          <FiltroGrupo rotulo="Autoria">
+            <div className="flex items-center gap-2">
+              {/* Filtro de vereador — multi-seleção com checkbox (respeita o filtro Ativos/Inativos/Todos ao lado) */}
+              <div className="relative">
+                <button onClick={() => setPainelVereadorAberto(v => !v)}
+                  className={`border rounded-sm px-2 py-1.5 text-xs flex items-center gap-1.5 transition ${
+                    filtroVereadorIds.size > 0 ? 'border-slate-800 bg-slate-800 text-white' : 'border-slate-300 text-slate-700 hover:border-slate-500'
+                  }`}>
+                  Vereador{filtroVereadorIds.size > 0 ? ` (${filtroVereadorIds.size})` : ''}
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
                 </button>
-              )}
+                {painelVereadorAberto && (
+                  <div className="absolute z-20 mt-1 w-72 bg-white rounded-md shadow-lg border border-slate-200 p-2">
+                    <div className="max-h-56 overflow-y-auto space-y-0.5">
+                      {vereadoresListados.map(v => (
+                        <label key={v.id} className="flex items-center gap-2 px-1.5 py-1 rounded-sm hover:bg-slate-50 cursor-pointer text-xs">
+                          <input type="checkbox" checked={filtroVereadorIds.has(v.id)} onChange={() => toggleVereador(v.id)}
+                            className="w-3.5 h-3.5 accent-slate-800" />
+                          <span className={v.ativo ? 'text-slate-700' : 'text-slate-400'}>{v.apelido || v.nome}{!v.ativo && ' (inativo)'}</span>
+                        </label>
+                      ))}
+                      {vereadoresListados.length === 0 && <p className="text-xs text-slate-400 text-center py-2">Nenhum vereador</p>}
+                    </div>
+                    {filtroVereadorIds.size > 0 && (
+                      <button onClick={() => setFiltroVereadorIds(new Set())}
+                        className="w-full mt-2 text-xs text-red-700 font-medium hover:underline">
+                        Limpar seleção ({filtroVereadorIds.size})
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              <FiltroSituacaoAutor value={filtroSituacaoAutor} onChange={setFiltroSituacaoAutor} />
             </div>
-          )}
+          </FiltroGrupo>
         </div>
 
-        <FiltroSituacaoAutor value={filtroSituacaoAutor} onChange={setFiltroSituacaoAutor} />
+        {/* Filtros aplicados */}
+        {chips.length > 0 && (
+          <div className="flex items-center gap-1.5 flex-wrap border-t border-slate-200 bg-slate-50 px-3 py-1.5">
+            <span className="text-[11px] uppercase tracking-wider text-slate-500 mr-1">Aplicados</span>
+            {chips.map((c, i) => (
+              <span key={i} className="inline-flex items-center gap-1 text-xs text-slate-700 bg-white border border-slate-300 pl-2 pr-1 py-0.5 rounded-sm">
+                {c.label}
+                <button onClick={c.onRemover} title="Remover filtro" className="text-slate-400 hover:text-slate-900 p-0.5 transition">
+                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </span>
+            ))}
+            {filtrosAtivos && (
+              <button onClick={limparFiltros} className="ml-auto text-xs text-slate-500 hover:text-red-700 underline underline-offset-2 transition">
+                Limpar todos
+              </button>
+            )}
+          </div>
+        )}
+      </section>
 
-        {loading && <span className="text-xs text-gray-400 ml-auto">Carregando...</span>}
-      </div>
-
-      {/* Stat cards — visão geral */}
-      <div className="grid grid-cols-6 gap-3">
-        <StatCard
-          label="Total de Matérias" value={stats.totalGeral} color="#111827"
-          icon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+      {/* Indicadores — uma faixa única, números em destaque, sem ícones */}
+      <section className="bg-white border border-slate-200 rounded-md grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 divide-x divide-y xl:divide-y-0 divide-slate-200 overflow-hidden">
+        <Indicador
+          rotulo="Total de matérias" valor={stats.totalGeral} destaque
+          nota="Proposições, requerimentos e moções"
           ativo={filtroMateria === ''} onClick={() => setFiltroMateria('')}
         />
-        <StatCard
-          label="Proposições" value={stats.total} color="#8B0000"
-          icon="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-          onClick={() => router.push('/dashboard/segov')}
+        <Indicador
+          rotulo="Proposições" valor={stats.total}
+          nota={`${pct(stats.total, stats.totalGeral)}% do total`}
+          acao="Abrir lista" onClick={() => router.push('/dashboard/segov')}
         />
-        <StatCard
-          label="Requerimentos" value={stats.totalReq} color="#0e7490"
-          icon="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"
-          onClick={() => router.push('/dashboard/requerimentos')}
+        <Indicador
+          rotulo="Requerimentos" valor={stats.totalReq}
+          nota={`${pct(stats.totalReq, stats.totalGeral)}% do total`}
+          acao="Abrir lista" onClick={() => router.push('/dashboard/requerimentos')}
         />
-        <StatCard
-          label="Moções" value={stats.totalMoc} color="#6d28d9"
-          icon="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 4v-4z"
-          onClick={() => router.push('/dashboard/mocoes')}
+        <Indicador
+          rotulo="Moções" valor={stats.totalMoc}
+          nota={`${pct(stats.totalMoc, stats.totalGeral)}% do total`}
+          acao="Abrir lista" onClick={() => router.push('/dashboard/mocoes')}
         />
-        <StatCard
-          label="Vereadores Ativos" value={vereadoresAtivos} color="#1d4ed8"
-          icon="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"
-        />
-        <StatCard
-          label="Taxa de Aprovação"
-          value={stats.taxaAprovacao !== null ? `${stats.taxaAprovacao}%` : '—'}
-          color="#15803d"
-          icon="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
-        />
-      </div>
-
-      {/* Status + Resultado Final — Proposições */}
-      <div className="flex gap-3">
-        <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex-1">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Proposições por Status <span className="normal-case font-normal text-gray-300">— clique para filtrar</span></p>
-          <div className="grid grid-cols-5 gap-2">
-            {STATUS_LIST.map(s => {
-              const c = STATUS_STYLE[s]
-              const ativo = filtroStatus === s
-              return (
-                <button key={s} onClick={() => setFiltroStatus(prev => prev === s ? '' : s)}
-                  className={`rounded-lg border p-2 text-center transition ${c.bg} ${c.border} ${
-                    ativo ? 'ring-2 ring-offset-1 ring-gray-800' : filtroStatus ? 'opacity-40 hover:opacity-70' : 'hover:opacity-80'
-                  }`}>
-                  <p className={`text-xl font-bold ${c.text}`}>{stats.porStatus[s] || 0}</p>
-                  <p className={`text-xs mt-0.5 ${c.text} font-medium leading-tight`}>{s}</p>
-                </button>
-              )
-            })}
+        <Indicador rotulo="Vereadores ativos" valor={vereadoresAtivos} nota="Cadastro atual" />
+        <div className="px-4 py-3 flex flex-col">
+          <p className="text-[11px] uppercase tracking-[0.12em] text-slate-500">Taxa de aprovação</p>
+          <p className="text-3xl font-semibold tabular-nums text-slate-900 leading-tight mt-1">
+            {stats.taxaAprovacao !== null ? `${stats.taxaAprovacao}%` : '—'}
+          </p>
+          {/* Resultado final de todas as matérias */}
+          <div className="mt-auto pt-2">
+            <div className="flex h-1.5 w-full overflow-hidden bg-slate-100">
+              <div style={{ width: `${pct(stats.aprovadoFinal, totalResultado)}%`, background: STATUS_COR['Sancionado'] }} />
+              <div style={{ width: `${pct(stats.rejeitadoFinal, totalResultado)}%`, background: STATUS_COR['Rejeitado'] }} />
+            </div>
+            <p className="text-[11px] text-slate-500 mt-1 tabular-nums">
+              {stats.aprovadoFinal} aprovadas · {stats.rejeitadoFinal} reprovadas · {stats.tramitando} tramitando
+            </p>
           </div>
         </div>
+      </section>
 
-        <div className="bg-white rounded-xl shadow-sm px-4 py-3 flex-shrink-0">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">Resultado Final (todas as matérias)</p>
-          <div className="flex gap-2 h-[calc(100%-28px)] items-center">
-            <div className="rounded-lg border border-green-200 bg-green-50 px-5 py-2 text-center">
-              <p className="text-2xl font-bold text-green-700">{stats.aprovadoFinal}</p>
-              <p className="text-xs mt-0.5 text-green-600 font-medium">Aprovadas</p>
-            </div>
-            <div className="rounded-lg border border-red-200 bg-red-50 px-5 py-2 text-center">
-              <p className="text-2xl font-bold text-red-700">{stats.rejeitadoFinal}</p>
-              <p className="text-xs mt-0.5 text-red-600 font-medium">Reprovadas</p>
-            </div>
-            <div className="rounded-lg border border-gray-200 bg-gray-50 px-5 py-2 text-center">
-              <p className="text-2xl font-bold text-gray-500">{stats.tramitando}</p>
-              <p className="text-xs mt-0.5 text-gray-500 font-medium">Tramitando</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Status — Requerimentos, Moções e Indicações */}
-      <div className="bg-white rounded-xl shadow-sm px-4 py-3">
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">
-          Requerimentos, Moções e Indicações por Status
-          <span className="ml-1 normal-case font-normal text-gray-300">— {stats.totalRequerimentos} registro(s)</span>
-        </p>
-        <div className="grid grid-cols-6 gap-2">
-          {STATUS_LIST.filter(s => !['Sancionado', 'Promulgado'].includes(s)).map(s => {
-            const c = STATUS_STYLE[s]
-            return (
-              <div key={s} className={`rounded-lg border p-2 text-center ${c.bg} ${c.border}`}>
-                <p className={`text-xl font-bold ${c.text}`}>{stats.porStatusReq[s] || 0}</p>
-                <p className={`text-xs mt-0.5 ${c.text} font-medium leading-tight`}>{s}</p>
-              </div>
-            )
-          })}
-        </div>
+      {/* Situação das matérias — clique numa situação para filtrar o painel todo */}
+      <div className="grid grid-cols-1 xl:grid-cols-[3fr_2fr] gap-4">
+        <PainelSituacao
+          titulo="Proposições por situação"
+          total={stats.total}
+          contagem={stats.porStatus}
+          grupos={GRUPOS_STATUS}
+          selecionado={filtroStatus}
+          onSelecionar={s => setFiltroStatus(prev => prev === s ? '' : s)}
+        />
+        <PainelSituacao
+          titulo="Requerimentos, moções e indicações por situação"
+          total={stats.totalRequerimentos}
+          contagem={stats.porStatusReq}
+          grupos={GRUPOS_STATUS.map(g => ({ ...g, status: g.status.filter(s => s !== 'Sancionado' && s !== 'Promulgado') }))}
+          selecionado={filtroStatus}
+          onSelecionar={s => setFiltroStatus(prev => prev === s ? '' : s)}
+        />
       </div>
 
       {/* Gráficos */}
@@ -465,27 +454,110 @@ export default function DashboardPage() {
   )
 }
 
-function StatCard({
-  label, value, color, icon, ativo = true, onClick,
+function FiltroGrupo({ rotulo, children }: { rotulo: string; children: React.ReactNode }) {
+  return (
+    <div className="px-3 py-2 flex flex-col gap-1">
+      <span className="text-[10px] uppercase tracking-[0.14em] text-slate-500">{rotulo}</span>
+      {children}
+    </div>
+  )
+}
+
+function Indicador({
+  rotulo, valor, nota, acao, destaque = false, ativo = true, onClick,
 }: {
-  label: string; value: string | number; color: string; icon: string; ativo?: boolean; onClick?: () => void
+  rotulo: string; valor: string | number; nota?: string; acao?: string
+  destaque?: boolean; ativo?: boolean; onClick?: () => void
 }) {
   const Tag = onClick ? 'button' : 'div'
   return (
     <Tag onClick={onClick}
-      className={`bg-white rounded-xl shadow-sm px-3 py-3 flex items-center gap-2.5 border-l-4 text-left w-full transition ${
-        onClick ? 'cursor-pointer hover:shadow-md' : ''
-      } ${!ativo ? 'opacity-40 hover:opacity-70' : ''}`}
-      style={{ borderLeftColor: color }}>
-      <div className="rounded-lg p-2 flex-shrink-0" style={{ background: color }}>
-        <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={icon} />
-        </svg>
-      </div>
-      <div className="min-w-0">
-        <p className="text-lg font-bold text-gray-800 leading-tight">{value}</p>
-        <p className="text-gray-500 text-xs leading-tight truncate">{label}</p>
+      className={`group relative px-4 py-3 text-left flex flex-col transition ${
+        onClick ? 'cursor-pointer hover:bg-slate-50' : ''
+      } ${!ativo ? 'opacity-50 hover:opacity-80' : ''}`}>
+      {destaque && <span className="absolute left-0 top-0 h-[3px] w-full" style={{ background: BORDO }} />}
+      <p className="text-[11px] uppercase tracking-[0.12em] text-slate-500">{rotulo}</p>
+      <p className="text-3xl font-semibold tabular-nums leading-tight mt-1"
+        style={{ color: destaque ? BORDO : '#0f172a' }}>
+        {valor}
+      </p>
+      <div className="mt-auto pt-2 flex items-baseline justify-between gap-2">
+        {nota && <p className="text-[11px] text-slate-500 truncate">{nota}</p>}
+        {acao && (
+          <span className="text-[11px] text-slate-400 group-hover:text-slate-800 whitespace-nowrap transition">
+            {acao} →
+          </span>
+        )}
       </div>
     </Tag>
+  )
+}
+
+function PainelSituacao({
+  titulo, total, contagem, grupos, selecionado, onSelecionar,
+}: {
+  titulo: string; total: number; contagem: Record<string, number>
+  grupos: { titulo: string; status: string[] }[]
+  selecionado: string; onSelecionar: (s: string) => void
+}) {
+  const todos = grupos.flatMap(g => g.status)
+  const pct = (n: number) => (total > 0 ? Math.round((n / total) * 100) : 0)
+  return (
+    <section className="bg-white border border-slate-200 rounded-md px-4 py-3">
+      <div className="flex items-baseline justify-between gap-3 mb-2">
+        <h2 className="text-sm font-semibold text-slate-900">{titulo}</h2>
+        <span className="text-[11px] text-slate-500 whitespace-nowrap">
+          <span className="tabular-nums font-medium text-slate-700">{total}</span> registro(s) · clique para filtrar
+        </span>
+      </div>
+
+      {/* Barra de composição */}
+      <div className="flex h-2 w-full overflow-hidden bg-slate-100 mb-3">
+        {todos.map(s => {
+          const n = contagem[s] || 0
+          if (!n) return null
+          return (
+            <button key={s} type="button" title={`${s}: ${n}`} onClick={() => onSelecionar(s)}
+              className={`h-full transition ${selecionado && selecionado !== s ? 'opacity-30' : ''}`}
+              style={{ width: `${(n / total) * 100}%`, background: STATUS_COR[s] }} />
+          )
+        })}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-x-5 gap-y-3">
+        {grupos.map(g => {
+          const soma = g.status.reduce((acc, s) => acc + (contagem[s] || 0), 0)
+          return (
+            <div key={g.titulo}>
+              <div className="flex items-baseline justify-between border-b border-slate-200 pb-1 mb-1">
+                <span className="text-[10px] uppercase tracking-[0.12em] text-slate-500">{g.titulo}</span>
+                <span className="text-xs font-semibold tabular-nums text-slate-800">{soma}</span>
+              </div>
+              <ul>
+                {g.status.map(s => {
+                  const n = contagem[s] || 0
+                  const ativo = selecionado === s
+                  return (
+                    <li key={s}>
+                      <button type="button" onClick={() => onSelecionar(s)}
+                        className={`w-full flex items-center gap-2 px-1.5 py-1 -mx-1.5 rounded-sm text-left text-xs transition ${
+                          ativo ? 'bg-slate-900 text-white'
+                            : selecionado ? 'text-slate-400 hover:text-slate-700 hover:bg-slate-50'
+                            : 'text-slate-700 hover:bg-slate-100'
+                        }`}>
+                        <span className="w-2 h-2 flex-shrink-0" style={{ background: STATUS_COR[s] }} />
+                        <span className="flex-1 truncate">{s}</span>
+                        <span className={`tabular-nums w-8 text-right ${ativo ? 'text-slate-300' : 'text-slate-400'}`}>{pct(n)}%</span>
+                        <span className={`tabular-nums w-7 text-right font-semibold ${n === 0 && !ativo ? 'text-slate-300' : ''}`}>{n}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </div>
+          )
+        })}
+      </div>
+    </section>
   )
 }

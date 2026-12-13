@@ -116,8 +116,8 @@ export default function DashboardCharts({
       <div className="grid grid-cols-2 gap-3 items-start">
 
         {/* ── Tendência por Ano — Executivo vs Vereadores ── */}
-        <div className="bg-white rounded-xl shadow-sm p-4">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">
+        <div className="bg-white border border-slate-200 rounded-md p-4">
+          <p className="text-sm font-semibold text-slate-900 mb-2">
             Matérias por Ano — Executivo x Vereadores
           </p>
           {porAno.length === 0 ? (
@@ -152,8 +152,8 @@ export default function DashboardCharts({
         </div>
 
         {/* ── Distribuição por Tipo ── */}
-        <div className="bg-white rounded-xl shadow-sm p-4">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-2">
+        <div className="bg-white border border-slate-200 rounded-md p-4">
+          <p className="text-sm font-semibold text-slate-900 mb-2">
             Proposições por Tipo
           </p>
           {porTipo.length === 0 ? (
@@ -183,9 +183,9 @@ export default function DashboardCharts({
       <div className="grid grid-cols-2 gap-3 items-start">
 
         {/* ── Vereador ── */}
-        <div className="bg-white rounded-xl shadow-sm p-4">
+        <div className="bg-white border border-slate-200 rounded-md p-4">
           <div className="flex items-center justify-between mb-2 flex-wrap gap-2">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-slate-900">
               Proposições por Vereador
               <span className="ml-1 normal-case font-normal text-gray-300">— clique para detalhar</span>
             </p>
@@ -238,9 +238,9 @@ export default function DashboardCharts({
         </div>
 
         {/* ── Executivo ── */}
-        <div className="bg-white rounded-xl shadow-sm p-4">
+        <div className="bg-white border border-slate-200 rounded-md p-4">
           <div className="flex items-baseline gap-2 mb-2">
-            <p className="text-xs font-semibold text-gray-400 uppercase tracking-wide">
+            <p className="text-sm font-semibold text-slate-900">
               Proposições do Poder Executivo
             </p>
             <span className="text-lg font-bold text-purple-700">{totalExecutivo}</span>
