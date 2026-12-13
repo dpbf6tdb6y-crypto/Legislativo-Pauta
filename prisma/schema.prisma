@@ -276,6 +276,9 @@ model Segov {
   fluxo           Json?     // fluxo de tramitação (passos marcados)
   setorAtual      String?   // setor/comissão atual (importação de planilha)
   protocolo       String?   // número de protocolo (importação de planilha)
+  regimeTramitacao String   @default("ordinaria") // ordinaria | prioridade | urgencia | urgencia_especial (lib/regime-tramitacao.ts)
+  prazoInicio      DateTime? // início da contagem do prazo (ex.: recebimento na comissão)
+  prazoDias        Int?      // prazo em dias informado à mão; vazio = prazo padrão do regime
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
 

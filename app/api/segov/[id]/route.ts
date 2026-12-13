@@ -4,6 +4,7 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { temPermissao } from "@/lib/permissoes";
+import { camposRegime } from "@/lib/regime-tramitacao";
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
@@ -26,6 +27,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
       parecerComissao: body.parecerComissao || null,
       proxComissao: body.proxComissao || null,
       fluxo: body.fluxo ?? undefined,
+      ...("regimeTramitacao" in body ? camposRegime(body) : {}),
     },
     include: { vereador: true },
   });
