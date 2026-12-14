@@ -5,6 +5,7 @@ import { authOptions } from "@/lib/auth";
 import { registrarAuditoria } from "@/lib/auditoria";
 import { temPermissao } from "@/lib/permissoes";
 import { camposRegime } from "@/lib/regime-tramitacao";
+import { avisarMudancaStatus } from "@/lib/acompanhamento";
 
 export async function PATCH(req: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
@@ -12,6 +13,7 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
   if (!temPermissao(session.user as any, "podeEditar", "proposicoes")) return NextResponse.json({ error: "Sem permissão para editar" }, { status: 403 });
 
   const body = await req.json();
+  const antes = await prisma.segov.findUnique({ where: { id: params.id }, select: { status: true } });
   const item = await prisma.segov.update({
     where: { id: params.id },
     data: {
@@ -40,6 +42,8 @@ export async function PATCH(req: Request, { params }: { params: { id: string } }
     usuarioId: (session.user as any).id,
     usuarioNome: session.user?.name ?? undefined,
   });
+
+  if (antes && item.status !== antes.status) await avisarMudancaStatus(item.id, antes.status, item.status);
 
   return NextResponse.json(item);
 }

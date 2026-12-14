@@ -37,6 +37,7 @@ export type Sessao = {
   local?: string
   status: string
   itens: PautaItem[]
+  cadastros?: import("./CadastroPauta").ItemCadastro[]
 }
 
 export const TIPO: Record<string, string> = {

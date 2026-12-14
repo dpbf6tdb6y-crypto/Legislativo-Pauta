@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { temPermissao } from "@/lib/permissoes";
+import { aplicarResultado, type Fluxo, type OrigemPauta, type ResultadoPauta } from "@/lib/pauta-cadastro";
 
 export async function POST(_: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
@@ -25,6 +26,28 @@ export async function POST(_: Request, { params }: { params: { id: string } }) {
   if (!sessao) return NextResponse.json({ error: "Não encontrada" }, { status: 404 });
 
   await prisma.sessao.update({ where: { id: params.id }, data: { status: "encerrada" } });
+
+  // Itens do cadastro (Segov e requerimentos): grava o resultado no fluxo, uma vez só
+  const cadastros = await prisma.pautaCadastro.findMany({
+    where: { sessaoId: params.id, resultado: { not: null }, aplicadoEm: null },
+  });
+  const quando = sessao.data.toISOString();
+  for (const c of cadastros) {
+    const origem = c.origem as OrigemPauta;
+    const resultado = c.resultado as ResultadoPauta;
+    if (origem === "segov") {
+      const atual = await prisma.segov.findUnique({ where: { id: c.refId }, select: { fluxo: true } });
+      if (!atual) continue;
+      const { fluxo } = aplicarResultado(origem, atual.fluxo as Fluxo | null, resultado, quando);
+      await prisma.segov.update({ where: { id: c.refId }, data: { fluxo: fluxo as any } });
+    } else {
+      const atual = await prisma.requerimento.findUnique({ where: { id: c.refId }, select: { fluxo: true } });
+      if (!atual) continue;
+      const { fluxo, status } = aplicarResultado(origem, atual.fluxo as Fluxo | null, resultado, quando);
+      await prisma.requerimento.update({ where: { id: c.refId }, data: { fluxo: fluxo as any, ...(status ? { status } : {}) } });
+    }
+    await prisma.pautaCadastro.update({ where: { id: c.id }, data: { aplicadoEm: new Date() } });
+  }
 
   for (const item of sessao.itens) {
     const prop = item.proposicao;

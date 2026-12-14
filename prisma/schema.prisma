@@ -60,6 +60,10 @@ model Vereador {
   tags           Tag[]                @relation("TagAutor")
   indicacoes     IndicacaoCargo[]
   pedidos        PedidoVereador[]
+  presencasSessao SessaoPresenca[]
+  votosPlenario   VotoPlenario[]
+  segovAutorias  SegovAutoria[]       @relation("SegovAutoriaVereador")
+  segovRelatorias SegovRelatoria[]    @relation("SegovRelatoriaVereador")
 
   @@index([nome])
   @@index([ativo])
@@ -113,6 +117,7 @@ model Comissao {
   membros     ComissaoMembro[]
   analistas   Analista[]
   tramitacoes ProposicaoComissao[]
+  reunioes    ReuniaoComissao[]
 }
 
 model ComissaoMembro {
@@ -242,6 +247,9 @@ model Sessao {
   createdAt DateTime @default(now())
 
   itens PautaItem[]
+  cadastros PautaCadastro[]
+  presencas SessaoPresenca[]
+  votosPlenario VotoPlenario[]
 }
 
 model PautaItem {
@@ -256,6 +264,60 @@ model PautaItem {
 
   sessao     Sessao     @relation(fields: [sessaoId], references: [id])
   proposicao Proposicao @relation(fields: [proposicaoId], references: [id])
+}
+
+// Presença dos vereadores na sessão.
+model SessaoPresenca {
+  id            String   @id @default(cuid())
+  sessaoId      String
+  vereadorId    String
+  status        String   @default("presente") // presente | ausente | justificado
+  justificativa String?
+  createdAt     DateTime @default(now())
+
+  sessao   Sessao   @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation(fields: [vereadorId], references: [id])
+
+  @@unique([sessaoId, vereadorId])
+}
+
+// Voto nominal em plenário. origem: 'proposicao' (tabela Proposicao) | 'segov' | 'requerimento'.
+// rodada permite 1ª e 2ª votação do mesmo item na mesma sessão.
+model VotoPlenario {
+  id         String   @id @default(cuid())
+  sessaoId   String
+  origem     String
+  refId      String
+  rodada     Int      @default(1)
+  vereadorId String
+  voto       String   // sim | nao | abstencao
+  createdAt  DateTime @default(now())
+
+  sessao   Sessao   @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation(fields: [vereadorId], references: [id])
+
+  @@unique([sessaoId, origem, refId, rodada, vereadorId])
+  @@index([refId])
+}
+
+// Item da pauta que aponta para o cadastro de proposições (Segov) ou de requerimentos,
+// que não passam pelo fluxo de comissões da tabela Proposicao.
+model PautaCadastro {
+  id          String   @id @default(cuid())
+  sessaoId    String
+  origem      String   // 'segov' | 'requerimento'
+  refId       String
+  secao       String   @default("votacao")
+  ordem       Int
+  resultado   String?  // aprovado | reprovado | adiado | retirado
+  observacoes String?
+  aplicadoEm  DateTime? // quando o resultado foi gravado no fluxo do cadastro
+  createdAt   DateTime @default(now())
+
+  sessao Sessao @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+
+  @@unique([sessaoId, origem, refId])
+  @@index([refId])
 }
 
 model Segov {
@@ -283,11 +345,153 @@ model Segov {
   updatedAt       DateTime  @updatedAt
 
   vereador Vereador? @relation(fields: [vereadorId], references: [id])
+  autorias   SegovAutoria[]
+  relatorias SegovRelatoria[]
+  anexos     SegovAnexo[]
+  anexadas   SegovAnexada[]  @relation("SegovPrincipal")
+  anexadaEm  SegovAnexada[]  @relation("SegovAnexadaA")
+  acompanhamentos SegovAcompanhamento[]
+  normas     NormaJuridica[]
 
   @@index([status])
   @@index([ano])
   @@index([tipo])
   @@index([vereadorId])
+}
+
+// Coautoria: vários vereadores por proposição (o campo vereadorId do Segov segue como autor principal).
+model SegovAutoria {
+  id         String   @id @default(cuid())
+  segovId    String
+  vereadorId String
+  principal  Boolean  @default(false)
+  ordem      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  segov    Segov    @relation(fields: [segovId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation("SegovAutoriaVereador", fields: [vereadorId], references: [id])
+
+  @@unique([segovId, vereadorId])
+  @@index([vereadorId])
+}
+
+// Relatoria: relator designado por comissão, com data de designação e de destituição.
+model SegovRelatoria {
+  id          String    @id @default(cuid())
+  segovId     String
+  vereadorId  String
+  comissao    String
+  designadoEm DateTime
+  destituidoEm DateTime?
+  motivoFim   String?
+  createdAt   DateTime  @default(now())
+
+  segov    Segov    @relation(fields: [segovId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation("SegovRelatoriaVereador", fields: [vereadorId], references: [id])
+
+  @@index([segovId])
+  @@index([vereadorId])
+}
+
+// PDF da proposição: texto original (só um ativo; o novo retira o anterior) ou documento acessório.
+// O arquivo fica em FIN_DADOS_DIR/legislativo/anexos/<sha256>.pdf (ver lib/segov-anexos.ts).
+model SegovAnexo {
+  id          String    @id @default(cuid())
+  segovId     String
+  tipo        String    // texto_original | acessorio
+  nome        String
+  bytes       Int
+  sha256      String
+  enviadoPor  String
+  enviadoEm   DateTime  @default(now())
+  removidoPor String?
+  removidoEm  DateTime?
+
+  segov Segov @relation(fields: [segovId], references: [id], onDelete: Cascade)
+
+  @@index([segovId])
+}
+
+// Matéria anexada: a proposição `anexadaId` tramita junto com `segovId`.
+model SegovAnexada {
+  id         String   @id @default(cuid())
+  segovId    String
+  anexadaId  String
+  createdAt  DateTime @default(now())
+
+  segov   Segov @relation("SegovPrincipal", fields: [segovId], references: [id], onDelete: Cascade)
+  anexada Segov @relation("SegovAnexadaA", fields: [anexadaId], references: [id], onDelete: Cascade)
+
+  @@unique([segovId, anexadaId])
+  @@index([anexadaId])
+}
+
+// Reunião de comissão com a pauta de matérias a apreciar.
+model ReuniaoComissao {
+  id         String   @id @default(cuid())
+  comissaoId String
+  data       DateTime
+  hora       String?
+  local      String?
+  status     String   @default("agendada") // agendada | realizada | cancelada
+  observacao String?
+  createdAt  DateTime @default(now())
+
+  comissao Comissao            @relation(fields: [comissaoId], references: [id])
+  itens    PautaReuniaoItem[]
+
+  @@index([comissaoId])
+  @@index([data])
+}
+
+model PautaReuniaoItem {
+  id         String  @id @default(cuid())
+  reuniaoId  String
+  origem     String  // 'segov' | 'requerimento'
+  refId      String
+  ordem      Int
+  resultado  String? // favoravel | contrario | vista | adiado | retirado
+  observacao String?
+
+  reuniao ReuniaoComissao @relation(fields: [reuniaoId], references: [id], onDelete: Cascade)
+
+  @@unique([reuniaoId, origem, refId])
+  @@index([refId])
+}
+
+// Pessoa que quer receber aviso por e-mail quando a situação da proposição muda (cadastrada pela equipe).
+model SegovAcompanhamento {
+  id        String   @id @default(cuid())
+  segovId   String
+  email     String
+  token     String   @unique @default(cuid()) // usado só no link de cancelamento
+  criadoPor String
+  createdAt DateTime @default(now())
+  venceEm   DateTime // guarda por 12 meses; o administrador renova por mais 12 (lib/acompanhamento-prazo.ts)
+  avisadoEm DateTime? // quando os administradores foram avisados do vencimento próximo
+
+  segov Segov @relation(fields: [segovId], references: [id], onDelete: Cascade)
+
+  @@unique([segovId, email])
+}
+
+// Lei, decreto legislativo ou resolução gerada a partir de uma proposição aprovada.
+model NormaJuridica {
+  id              String    @id @default(cuid())
+  tipo            String    // Lei Ordinária | Lei Complementar | Decreto Legislativo | Resolução | Emenda à Lei Orgânica
+  numero          Int
+  ano             Int
+  data            DateTime
+  ementa          String
+  dataPublicacao  DateTime?
+  observacao      String?
+  segovId         String?
+  createdAt       DateTime  @default(now())
+
+  segov Segov? @relation(fields: [segovId], references: [id], onDelete: SetNull)
+
+  @@unique([tipo, numero, ano])
+  @@index([segovId])
 }
 
 model ConfigOpcao {

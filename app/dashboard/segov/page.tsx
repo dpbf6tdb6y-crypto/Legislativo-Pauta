@@ -376,6 +376,7 @@ export default function SeggovPage() {
               Excluir {selecionados.size} selecionado{selecionados.size > 1 ? 's' : ''}
             </button>
           )}
+          <Link href="/dashboard/segov/normas" className="text-sm text-blue-700 hover:underline px-2">Normas</Link>
           {podeCriar && (
             <Link href="/dashboard/segov/novo"
               className={`${btn} text-white`}

@@ -4,6 +4,8 @@ import { useParams } from "next/navigation"
 import Link from "next/link"
 import { Sessao, PautaItem, Proposicao, TIPO_SESSAO, fmtData, isCRF } from "./components/types"
 import ItemRow from "./components/ItemRow"
+import { ListaCadastro, AdicionarCadastro } from "./components/CadastroPauta"
+import { PainelPresenca, VotacaoNominal } from "./components/PresencaVotacao"
 
 function SecaoHeader({ label }: { label: string }) {
   return (
@@ -120,6 +122,8 @@ export default function SessaoDetalhePage() {
 
   const aberta = sessao.status === "agendada"
   const itens = sessao.itens
+  const cadastros = sessao.cadastros ?? []
+  const cad = (secao: string) => cadastros.filter(c => c.secao === secao)
 
   const sec = (s: string) => itens.filter(i => i.secao === s)
   const votacao = itens.filter(i => i.secao === "votacao" || !i.secao)
@@ -150,7 +154,7 @@ export default function SessaoDetalhePage() {
         <div>
           <p className="text-sm text-gray-600 capitalize">{fmtData(sessao.data)}</p>
           {sessao.local && <p className="text-sm text-gray-500">{sessao.local}</p>}
-          <p className="text-sm text-gray-500">{itens.length} item(s) na pauta</p>
+          <p className="text-sm text-gray-500">{itens.length + cadastros.length} item(s) na pauta</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => window.print()}
@@ -171,6 +175,8 @@ export default function SessaoDetalhePage() {
           }
         </div>
       </div>
+
+      <PainelPresenca sessaoId={id} aberta={aberta} />
 
       {/* Ordem do Dia */}
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
@@ -224,12 +230,19 @@ export default function SessaoDetalhePage() {
           {votacao.length === 0
             ? <Vazio texto={aberta ? "Adicione proposições pela tela de Proposições → Enviar para Pauta." : "Nenhum item."} />
             : votacao.map(item => (
-              <ItemRow key={item.id} item={item} aberta={aberta}
-                onResultado={r => atualizarResultado(item, r)}
-                onRetirar={() => retirarDePauta(item.proposicao.id)}
-              />
+              <div key={item.id}>
+                <ItemRow item={item} aberta={aberta}
+                  onResultado={r => atualizarResultado(item, r)}
+                  onRetirar={() => retirarDePauta(item.proposicao.id)}
+                />
+                <div className="px-5 pb-3 -mt-2">
+                  <VotacaoNominal sessaoId={id} origem="proposicao" refId={item.proposicao.id} aberta={aberta} />
+                </div>
+              </div>
             ))
           }
+          <ListaCadastro sessaoId={id} itens={cad("votacao")} aberta={aberta} onMudou={carregar} />
+          {aberta && <AdicionarCadastro sessaoId={id} secao="votacao" origem="segov" onMudou={carregar} />}
         </div>
 
         {/* III — TERCEIRA PARTE */}
@@ -247,6 +260,8 @@ export default function SessaoDetalhePage() {
               />
             ))
           }
+          <ListaCadastro sessaoId={id} itens={cad("requerimento")} aberta={aberta} onMudou={carregar} />
+          {aberta && <AdicionarCadastro sessaoId={id} secao="requerimento" origem="requerimento" onMudou={carregar} />}
         </div>
 
         {/* Redação Final */}
