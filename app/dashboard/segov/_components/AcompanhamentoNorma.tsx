@@ -1,7 +1,8 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
-import { TIPOS_NORMA, tipoNormaDaProposicao } from '@/lib/norma-juridica'
+import { tiposNormaDisponiveis, tipoNormaDaProposicao } from '@/lib/norma-juridica'
+import { useOpcoesAuxiliares } from './useOpcoesAuxiliares'
 
 type Inscrito = { id: string; email: string; venceEm: string }
 type Norma = { id: string; tipo: string; numero: number; ano: number; ementa: string }
@@ -16,6 +17,9 @@ export default function AcompanhamentoNorma({ segovId, tipoProposicao, ementa, i
   const [erro, setErro] = useState('')
   const [abrirNorma, setAbrirNorma] = useState(false)
   const hoje = new Date().toISOString().slice(0, 10)
+  const tiposExtras = useOpcoesAuxiliares('aux_tipo_norma')
+  const assuntos = useOpcoesAuxiliares('aux_assunto_norma')
+  const [assuntoNorma, setAssuntoNorma] = useState('')
   const [nf, setNf] = useState<{ tipo: string; numero: string; data: string; dataPublicacao: string }>({ tipo: tipoNormaDaProposicao(tipoProposicao) ?? 'Lei Ordinária', numero: '', data: hoje, dataPublicacao: '' })
 
   const carregar = useCallback(async () => {
@@ -52,7 +56,7 @@ export default function AcompanhamentoNorma({ segovId, tipoProposicao, ementa, i
     setErro('')
     const res = await fetch('/api/normas', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...nf, ano: new Date(nf.data).getFullYear(), ementa, segovId }),
+      body: JSON.stringify({ ...nf, assunto: assuntoNorma, ano: new Date(nf.data).getFullYear(), ementa, segovId }),
     })
     if (!res.ok) setErro((await res.json().catch(() => ({}))).error || 'Não foi possível gerar')
     else setAbrirNorma(false)
@@ -92,10 +96,15 @@ export default function AcompanhamentoNorma({ segovId, tipoProposicao, ementa, i
         {abrirNorma && (
           <div className="grid grid-cols-1 sm:grid-cols-5 gap-2 items-end">
             <select value={nf.tipo} onChange={e => sugerir(e.target.value, nf.data)} className={inputClass}>
-              {TIPOS_NORMA.map(t => <option key={t}>{t}</option>)}
+              {tiposNormaDisponiveis(tiposExtras).map(t => <option key={t}>{t}</option>)}
             </select>
             <input type="number" min={1} value={nf.numero} onChange={e => setNf({ ...nf, numero: e.target.value })} className={inputClass} title="Número (sugerido, confira)" />
             <input type="date" value={nf.data} onChange={e => sugerir(nf.tipo, e.target.value)} className={inputClass} title="Data da norma" />
+            {assuntos.length > 0 && (
+              <select value={assuntoNorma} onChange={e => setAssuntoNorma(e.target.value)} className={inputClass} title="Assunto da norma">
+                <option value="">Assunto (opcional)…</option>{assuntos.map(a => <option key={a} value={a}>{a}</option>)}
+              </select>
+            )}
             <input type="date" value={nf.dataPublicacao} onChange={e => setNf({ ...nf, dataPublicacao: e.target.value })} className={inputClass} title="Data de publicação (opcional)" />
             <button type="button" onClick={gerar} disabled={!nf.numero} className="rounded-lg bg-green-600 text-white text-sm py-2 disabled:opacity-40">Gerar</button>
           </div>
