@@ -351,6 +351,7 @@ model Segov {
   observacao      String?   // comissão de destino (apresentação)
   parecerComissao String?   // comissão(ões) que emitiram o parecer
   parecerConjunto Boolean   @default(false)
+  assunto         String?   // nome escolhido em aux_assunto_materia
   proxComissao    String?   // próxima comissão após o parecer
   dataParecere    DateTime? // data da sessão em que o parecer foi lido
   fluxo           Json?     // fluxo de tramitação (passos marcados)
@@ -383,6 +384,7 @@ model SegovAutoria {
   segovId    String
   vereadorId String
   principal  Boolean  @default(false)
+  tipoAutor  String?  // nome escolhido em Configurações > Tabelas auxiliares (aux_tipo_autor)
   ordem      Int      @default(0)
   createdAt  DateTime @default(now())
 
@@ -417,6 +419,7 @@ model SegovAnexo {
   id          String    @id @default(cuid())
   segovId     String
   tipo        String    // texto_original | acessorio
+  tipoDocumento String? // nome escolhido em aux_tipo_documento (só acessórios)
   nome        String
   bytes       Int
   sha256      String

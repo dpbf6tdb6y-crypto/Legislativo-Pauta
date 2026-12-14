@@ -1,7 +1,8 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
+import { useOpcoesAuxiliares } from './useOpcoesAuxiliares'
 
-type Anexo = { id: string; tipo: string; nome: string; bytes: number; enviadoPor: string; enviadoEm: string }
+type Anexo = { id: string; tipo: string; tipoDocumento: string | null; nome: string; bytes: number; enviadoPor: string; enviadoEm: string }
 type Materia = { id: string; vinculoId: string; tipo: string; numero: string; ano: number; ementa: string }
 type Opcao = { id: string; tipo: string; numero: string; ano: number; ementa: string }
 
@@ -17,6 +18,8 @@ export default function AnexosAnexadas({ segovId, inputClass }: { segovId: strin
   const [escolhida, setEscolhida] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [erro, setErro] = useState('')
+  const tiposDocumento = useOpcoesAuxiliares('aux_tipo_documento')
+  const [tipoDoc, setTipoDoc] = useState('')
 
   const carregar = useCallback(async () => {
     const [a, v] = await Promise.all([
@@ -34,6 +37,7 @@ export default function AnexosAnexadas({ segovId, inputClass }: { segovId: strin
     setErro(''); setEnviando(true)
     const fd = new FormData()
     fd.append('arquivo', arquivo); fd.append('tipo', tipo)
+    if (tipo === 'acessorio' && tipoDoc) fd.append('tipoDocumento', tipoDoc)
     const res = await fetch(`/api/segov/${segovId}/anexos`, { method: 'POST', body: fd })
     if (!res.ok) setErro((await res.json().catch(() => ({}))).error || 'Não foi possível enviar')
     setEnviando(false); carregar()
@@ -70,6 +74,7 @@ export default function AnexosAnexadas({ segovId, inputClass }: { segovId: strin
   const linha = (a: Anexo) => (
     <li key={a.id} className="text-sm flex flex-wrap items-center gap-2">
       <a href={`/api/segov/${segovId}/anexos/${a.id}`} target="_blank" rel="noreferrer" className="text-blue-700 hover:underline">{a.nome}</a>
+      {a.tipoDocumento && <span className="text-xs bg-gray-100 rounded-full px-2 py-0.5">{a.tipoDocumento}</span>}
       <span className="text-xs text-gray-400">{kb(a.bytes)} · {a.enviadoPor} · {new Date(a.enviadoEm).toLocaleDateString('pt-BR')}</span>
       <button type="button" className="text-xs text-red-600" onClick={() => retirar(a.id)}>retirar</button>
     </li>
@@ -88,6 +93,12 @@ export default function AnexosAnexadas({ segovId, inputClass }: { segovId: strin
         <p className={label}>Documentos acessórios (PDF)</p>
         {acessorios.length === 0 && <p className="text-xs text-gray-400 mb-2">Nenhum documento acessório.</p>}
         <ul className="space-y-1 mb-2">{acessorios.map(linha)}</ul>
+        {tiposDocumento.length > 0 && (
+          <select value={tipoDoc} onChange={e => setTipoDoc(e.target.value)} className={inputClass + ' mb-2 max-w-xs'}>
+            <option value="">Tipo do documento (opcional)…</option>
+            {tiposDocumento.map(t => <option key={t} value={t}>{t}</option>)}
+          </select>
+        )}
         <input type="file" accept="application/pdf" disabled={enviando} onChange={e => { enviar('acessorio', e.target.files?.[0]); e.target.value = '' }} className="text-xs" />
       </div>
 

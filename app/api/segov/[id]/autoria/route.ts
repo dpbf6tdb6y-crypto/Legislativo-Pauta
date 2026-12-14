@@ -26,10 +26,13 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   const ids: string[] = Array.from(new Set(vereadorIds as string[]));
   const principal = ids.includes(principalId) ? principalId : ids[0] ?? null;
 
+  const antes = await prisma.segovAutoria.findMany({ where: { segovId: params.id }, select: { vereadorId: true, tipoAutor: true } });
+  const tipos = new Map(antes.map(a => [a.vereadorId, a.tipoAutor]));
+
   await prisma.$transaction([
     prisma.segovAutoria.deleteMany({ where: { segovId: params.id } }),
     prisma.segovAutoria.createMany({
-      data: ids.map((vereadorId, ordem) => ({ segovId: params.id, vereadorId, ordem, principal: vereadorId === principal })),
+      data: ids.map((vereadorId, ordem) => ({ segovId: params.id, vereadorId, ordem, principal: vereadorId === principal, tipoAutor: tipos.get(vereadorId) ?? null })),
     }),
     prisma.segov.update({ where: { id: params.id }, data: { vereadorId: principal } }),
   ]);
