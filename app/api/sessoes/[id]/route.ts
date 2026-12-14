@@ -25,7 +25,29 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
       },
     },
   });
-  return NextResponse.json(data);
+  if (!data) return NextResponse.json(data);
+
+  // Itens do cadastro de proposições (Segov) e de requerimentos, com os dados para exibir
+  const cad = await prisma.pautaCadastro.findMany({ where: { sessaoId: params.id }, orderBy: { ordem: "asc" } });
+  const idsSegov = cad.filter(c => c.origem === "segov").map(c => c.refId);
+  const idsReq = cad.filter(c => c.origem === "requerimento").map(c => c.refId);
+  const [segovs, reqs] = await Promise.all([
+    prisma.segov.findMany({ where: { id: { in: idsSegov } }, include: { vereador: true } }),
+    prisma.requerimento.findMany({ where: { id: { in: idsReq } }, include: { vereador: true } }),
+  ]);
+  const cadastros = cad.map(c => {
+    const s = c.origem === "segov" ? segovs.find(x => x.id === c.refId) : undefined;
+    const r = c.origem === "requerimento" ? reqs.find(x => x.id === c.refId) : undefined;
+    const base = s ?? r;
+    return {
+      id: c.id, origem: c.origem, refId: c.refId, secao: c.secao, ordem: c.ordem,
+      resultado: c.resultado, aplicado: !!c.aplicadoEm,
+      tipo: base?.tipo ?? "", numero: base?.numero ?? "", ano: base?.ano ?? 0,
+      texto: s?.ementa ?? r?.descricao ?? "(cadastro removido)",
+      autor: base?.vereador?.nome ?? base?.autorNome ?? "",
+    };
+  });
+  return NextResponse.json({ ...data, cadastros });
 }
 
 export async function DELETE(_: Request, { params }: { params: { id: string } }) {

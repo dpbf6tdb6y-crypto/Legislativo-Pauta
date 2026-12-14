@@ -242,6 +242,7 @@ model Sessao {
   createdAt DateTime @default(now())
 
   itens PautaItem[]
+  cadastros PautaCadastro[]
 }
 
 model PautaItem {
@@ -256,6 +257,26 @@ model PautaItem {
 
   sessao     Sessao     @relation(fields: [sessaoId], references: [id])
   proposicao Proposicao @relation(fields: [proposicaoId], references: [id])
+}
+
+// Item da pauta que aponta para o cadastro de proposições (Segov) ou de requerimentos,
+// que não passam pelo fluxo de comissões da tabela Proposicao.
+model PautaCadastro {
+  id          String   @id @default(cuid())
+  sessaoId    String
+  origem      String   // 'segov' | 'requerimento'
+  refId       String
+  secao       String   @default("votacao")
+  ordem       Int
+  resultado   String?  // aprovado | reprovado | adiado | retirado
+  observacoes String?
+  aplicadoEm  DateTime? // quando o resultado foi gravado no fluxo do cadastro
+  createdAt   DateTime @default(now())
+
+  sessao Sessao @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+
+  @@unique([sessaoId, origem, refId])
+  @@index([refId])
 }
 
 model Segov {

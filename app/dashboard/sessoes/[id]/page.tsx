@@ -4,6 +4,7 @@ import { useParams } from "next/navigation"
 import Link from "next/link"
 import { Sessao, PautaItem, Proposicao, TIPO_SESSAO, fmtData, isCRF } from "./components/types"
 import ItemRow from "./components/ItemRow"
+import { ListaCadastro, AdicionarCadastro } from "./components/CadastroPauta"
 
 function SecaoHeader({ label }: { label: string }) {
   return (
@@ -120,6 +121,8 @@ export default function SessaoDetalhePage() {
 
   const aberta = sessao.status === "agendada"
   const itens = sessao.itens
+  const cadastros = sessao.cadastros ?? []
+  const cad = (secao: string) => cadastros.filter(c => c.secao === secao)
 
   const sec = (s: string) => itens.filter(i => i.secao === s)
   const votacao = itens.filter(i => i.secao === "votacao" || !i.secao)
@@ -150,7 +153,7 @@ export default function SessaoDetalhePage() {
         <div>
           <p className="text-sm text-gray-600 capitalize">{fmtData(sessao.data)}</p>
           {sessao.local && <p className="text-sm text-gray-500">{sessao.local}</p>}
-          <p className="text-sm text-gray-500">{itens.length} item(s) na pauta</p>
+          <p className="text-sm text-gray-500">{itens.length + cadastros.length} item(s) na pauta</p>
         </div>
         <div className="flex gap-2">
           <button onClick={() => window.print()}
@@ -230,6 +233,8 @@ export default function SessaoDetalhePage() {
               />
             ))
           }
+          <ListaCadastro itens={cad("votacao")} aberta={aberta} onMudou={carregar} />
+          {aberta && <AdicionarCadastro sessaoId={id} secao="votacao" origem="segov" onMudou={carregar} />}
         </div>
 
         {/* III — TERCEIRA PARTE */}
@@ -247,6 +252,8 @@ export default function SessaoDetalhePage() {
               />
             ))
           }
+          <ListaCadastro itens={cad("requerimento")} aberta={aberta} onMudou={carregar} />
+          {aberta && <AdicionarCadastro sessaoId={id} secao="requerimento" origem="requerimento" onMudou={carregar} />}
         </div>
 
         {/* Redação Final */}
