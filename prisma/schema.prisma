@@ -467,6 +467,8 @@ model SegovAcompanhamento {
   token     String   @unique @default(cuid()) // usado só no link de cancelamento
   criadoPor String
   createdAt DateTime @default(now())
+  venceEm   DateTime // guarda por 12 meses; o administrador renova por mais 12 (lib/acompanhamento-prazo.ts)
+  avisadoEm DateTime? // quando os administradores foram avisados do vencimento próximo
 
   segov Segov @relation(fields: [segovId], references: [id], onDelete: Cascade)
 

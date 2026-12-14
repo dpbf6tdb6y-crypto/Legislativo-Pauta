@@ -4,13 +4,14 @@ import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { temPermissao } from "@/lib/permissoes";
 import { emailValido } from "@/lib/acompanhamento";
+import { prazoInicial } from "@/lib/acompanhamento-prazo";
 
 export async function GET(_: Request, { params }: { params: { id: string } }) {
   const session = await getServerSession(authOptions);
   if (!session) return NextResponse.json({ error: "Não autorizado" }, { status: 401 });
   const itens = await prisma.segovAcompanhamento.findMany({
     where: { segovId: params.id }, orderBy: { createdAt: "asc" },
-    select: { id: true, email: true, criadoPor: true, createdAt: true },
+    select: { id: true, email: true, criadoPor: true, createdAt: true, venceEm: true },
   });
   return NextResponse.json(itens);
 }
@@ -27,7 +28,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
   const item = await prisma.segovAcompanhamento.upsert({
     where: { segovId_email: { segovId: params.id, email } },
     update: {},
-    create: { segovId: params.id, email, criadoPor: session.user?.name ?? "usuário" },
+    create: { segovId: params.id, email, criadoPor: session.user?.name ?? "usuário", venceEm: prazoInicial(new Date()) },
     select: { id: true, email: true },
   });
   return NextResponse.json(item, { status: 201 });

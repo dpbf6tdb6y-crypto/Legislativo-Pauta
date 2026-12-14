@@ -3,7 +3,7 @@ import { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { TIPOS_NORMA, tipoNormaDaProposicao } from '@/lib/norma-juridica'
 
-type Inscrito = { id: string; email: string }
+type Inscrito = { id: string; email: string; venceEm: string }
 type Norma = { id: string; tipo: string; numero: number; ano: number; ementa: string }
 
 /** Avisos por e-mail e norma gerada de uma proposição. Cada ação grava na hora. */
@@ -42,6 +42,12 @@ export default function AcompanhamentoNorma({ segovId, tipoProposicao, ementa, i
   async function tirar(id: string) {
     await fetch(`/api/segov/${segovId}/acompanhamento/${id}`, { method: 'DELETE' }); carregar()
   }
+  async function renovarPrazo(id: string) {
+    setErro('')
+    const res = await fetch(`/api/segov/${segovId}/acompanhamento/${id}`, { method: 'PATCH' })
+    if (!res.ok) setErro((await res.json().catch(() => ({}))).error || 'Não foi possível renovar')
+    carregar()
+  }
   async function gerar() {
     setErro('')
     const res = await fetch('/api/normas', {
@@ -58,10 +64,12 @@ export default function AcompanhamentoNorma({ segovId, tipoProposicao, ementa, i
     <div className="border-t border-gray-100 pt-5 space-y-5">
       <div>
         <p className={label}>Avisos por e-mail</p>
-        <p className="text-xs text-gray-400 mb-2">Quem está na lista recebe um e-mail quando a situação desta proposição mudar.</p>
+        <p className="text-xs text-gray-400 mb-2">Quem está na lista recebe um e-mail quando a situação desta proposição mudar. O e-mail é guardado por 12 meses; 30 dias antes, os administradores são avisados e podem renovar por mais 12 meses.</p>
         <ul className="mb-2 space-y-1">
           {inscritos.map(i => (
-            <li key={i.id} className="text-sm flex gap-2">{i.email}
+            <li key={i.id} className="text-sm flex flex-wrap gap-2 items-center">{i.email}
+              <span className="text-xs text-gray-400">guardado até {new Date(i.venceEm).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}</span>
+              <button type="button" className="text-xs text-blue-700" onClick={() => renovarPrazo(i.id)}>renovar 12 meses</button>
               <button type="button" className="text-xs text-red-600" onClick={() => tirar(i.id)}>tirar</button></li>
           ))}
         </ul>
