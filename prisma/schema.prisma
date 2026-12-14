@@ -60,6 +60,8 @@ model Vereador {
   tags           Tag[]                @relation("TagAutor")
   indicacoes     IndicacaoCargo[]
   pedidos        PedidoVereador[]
+  segovAutorias  SegovAutoria[]       @relation("SegovAutoriaVereador")
+  segovRelatorias SegovRelatoria[]    @relation("SegovRelatoriaVereador")
 
   @@index([nome])
   @@index([ativo])
@@ -304,10 +306,46 @@ model Segov {
   updatedAt       DateTime  @updatedAt
 
   vereador Vereador? @relation(fields: [vereadorId], references: [id])
+  autorias   SegovAutoria[]
+  relatorias SegovRelatoria[]
 
   @@index([status])
   @@index([ano])
   @@index([tipo])
+  @@index([vereadorId])
+}
+
+// Coautoria: vários vereadores por proposição (o campo vereadorId do Segov segue como autor principal).
+model SegovAutoria {
+  id         String   @id @default(cuid())
+  segovId    String
+  vereadorId String
+  principal  Boolean  @default(false)
+  ordem      Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  segov    Segov    @relation(fields: [segovId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation("SegovAutoriaVereador", fields: [vereadorId], references: [id])
+
+  @@unique([segovId, vereadorId])
+  @@index([vereadorId])
+}
+
+// Relatoria: relator designado por comissão, com data de designação e de destituição.
+model SegovRelatoria {
+  id          String    @id @default(cuid())
+  segovId     String
+  vereadorId  String
+  comissao    String
+  designadoEm DateTime
+  destituidoEm DateTime?
+  motivoFim   String?
+  createdAt   DateTime  @default(now())
+
+  segov    Segov    @relation(fields: [segovId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation("SegovRelatoriaVereador", fields: [vereadorId], references: [id])
+
+  @@index([segovId])
   @@index([vereadorId])
 }
 
