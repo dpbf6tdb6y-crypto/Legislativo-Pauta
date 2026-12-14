@@ -346,6 +346,9 @@ model Segov {
   vereador Vereador? @relation(fields: [vereadorId], references: [id])
   autorias   SegovAutoria[]
   relatorias SegovRelatoria[]
+  anexos     SegovAnexo[]
+  anexadas   SegovAnexada[]  @relation("SegovPrincipal")
+  anexadaEm  SegovAnexada[]  @relation("SegovAnexadaA")
 
   @@index([status])
   @@index([ano])
@@ -385,6 +388,39 @@ model SegovRelatoria {
 
   @@index([segovId])
   @@index([vereadorId])
+}
+
+// PDF da proposição: texto original (só um ativo; o novo retira o anterior) ou documento acessório.
+// O arquivo fica em FIN_DADOS_DIR/legislativo/anexos/<sha256>.pdf (ver lib/segov-anexos.ts).
+model SegovAnexo {
+  id          String    @id @default(cuid())
+  segovId     String
+  tipo        String    // texto_original | acessorio
+  nome        String
+  bytes       Int
+  sha256      String
+  enviadoPor  String
+  enviadoEm   DateTime  @default(now())
+  removidoPor String?
+  removidoEm  DateTime?
+
+  segov Segov @relation(fields: [segovId], references: [id], onDelete: Cascade)
+
+  @@index([segovId])
+}
+
+// Matéria anexada: a proposição `anexadaId` tramita junto com `segovId`.
+model SegovAnexada {
+  id         String   @id @default(cuid())
+  segovId    String
+  anexadaId  String
+  createdAt  DateTime @default(now())
+
+  segov   Segov @relation("SegovPrincipal", fields: [segovId], references: [id], onDelete: Cascade)
+  anexada Segov @relation("SegovAnexadaA", fields: [anexadaId], references: [id], onDelete: Cascade)
+
+  @@unique([segovId, anexadaId])
+  @@index([anexadaId])
 }
 
 model ConfigOpcao {
