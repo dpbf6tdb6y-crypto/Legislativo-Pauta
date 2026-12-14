@@ -5,6 +5,7 @@ import Link from "next/link"
 import { Sessao, PautaItem, Proposicao, TIPO_SESSAO, fmtData, isCRF } from "./components/types"
 import ItemRow from "./components/ItemRow"
 import { ListaCadastro, AdicionarCadastro } from "./components/CadastroPauta"
+import { PainelPresenca, VotacaoNominal } from "./components/PresencaVotacao"
 
 function SecaoHeader({ label }: { label: string }) {
   return (
@@ -175,6 +176,8 @@ export default function SessaoDetalhePage() {
         </div>
       </div>
 
+      <PainelPresenca sessaoId={id} aberta={aberta} />
+
       {/* Ordem do Dia */}
       <div className="bg-white rounded-xl shadow-sm overflow-hidden">
         <div className="px-5 py-3 border-b border-gray-200" style={{ background: "#8B0000" }}>
@@ -227,13 +230,18 @@ export default function SessaoDetalhePage() {
           {votacao.length === 0
             ? <Vazio texto={aberta ? "Adicione proposições pela tela de Proposições → Enviar para Pauta." : "Nenhum item."} />
             : votacao.map(item => (
-              <ItemRow key={item.id} item={item} aberta={aberta}
-                onResultado={r => atualizarResultado(item, r)}
-                onRetirar={() => retirarDePauta(item.proposicao.id)}
-              />
+              <div key={item.id}>
+                <ItemRow item={item} aberta={aberta}
+                  onResultado={r => atualizarResultado(item, r)}
+                  onRetirar={() => retirarDePauta(item.proposicao.id)}
+                />
+                <div className="px-5 pb-3 -mt-2">
+                  <VotacaoNominal sessaoId={id} origem="proposicao" refId={item.proposicao.id} aberta={aberta} />
+                </div>
+              </div>
             ))
           }
-          <ListaCadastro itens={cad("votacao")} aberta={aberta} onMudou={carregar} />
+          <ListaCadastro sessaoId={id} itens={cad("votacao")} aberta={aberta} onMudou={carregar} />
           {aberta && <AdicionarCadastro sessaoId={id} secao="votacao" origem="segov" onMudou={carregar} />}
         </div>
 
@@ -252,7 +260,7 @@ export default function SessaoDetalhePage() {
               />
             ))
           }
-          <ListaCadastro itens={cad("requerimento")} aberta={aberta} onMudou={carregar} />
+          <ListaCadastro sessaoId={id} itens={cad("requerimento")} aberta={aberta} onMudou={carregar} />
           {aberta && <AdicionarCadastro sessaoId={id} secao="requerimento" origem="requerimento" onMudou={carregar} />}
         </div>
 

@@ -1,5 +1,6 @@
 "use client"
 import { useState } from "react"
+import { VotacaoNominal } from "./PresencaVotacao"
 
 export type ItemCadastro = {
   id: string; origem: "segov" | "requerimento"; refId: string; secao: string; ordem: number
@@ -18,7 +19,7 @@ const RESULTADOS = [
 type Opcao = { id: string; tipo: string; numero: string; ano: number; texto: string }
 
 /** Itens do cadastro de proposições (Segov) e de requerimentos dentro de uma parte da pauta. */
-export function ListaCadastro({ itens, aberta, onMudou }: { itens: ItemCadastro[]; aberta: boolean; onMudou: () => void }) {
+export function ListaCadastro({ sessaoId, itens, aberta, onMudou }: { sessaoId: string; itens: ItemCadastro[]; aberta: boolean; onMudou: () => void }) {
   async function resultado(id: string, valor: string) {
     await fetch(`/api/pauta/cadastro/${id}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
@@ -39,6 +40,7 @@ export function ListaCadastro({ itens, aberta, onMudou }: { itens: ItemCadastro[
             <p className="text-sm font-semibold text-gray-800">{i.tipo} {i.numero}/{i.ano}</p>
             <p className="text-xs text-gray-600">{i.texto}</p>
             {i.autor && <p className="text-xs text-gray-400">{i.autor}</p>}
+            <VotacaoNominal sessaoId={sessaoId} origem={i.origem} refId={i.refId} aberta={aberta} onResultado={r => resultado(i.id, r)} />
           </div>
           {aberta ? (
             <>

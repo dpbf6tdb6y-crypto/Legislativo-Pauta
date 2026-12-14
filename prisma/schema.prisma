@@ -60,6 +60,8 @@ model Vereador {
   tags           Tag[]                @relation("TagAutor")
   indicacoes     IndicacaoCargo[]
   pedidos        PedidoVereador[]
+  presencasSessao SessaoPresenca[]
+  votosPlenario   VotoPlenario[]
   segovAutorias  SegovAutoria[]       @relation("SegovAutoriaVereador")
   segovRelatorias SegovRelatoria[]    @relation("SegovRelatoriaVereador")
 
@@ -245,6 +247,8 @@ model Sessao {
 
   itens PautaItem[]
   cadastros PautaCadastro[]
+  presencas SessaoPresenca[]
+  votosPlenario VotoPlenario[]
 }
 
 model PautaItem {
@@ -259,6 +263,40 @@ model PautaItem {
 
   sessao     Sessao     @relation(fields: [sessaoId], references: [id])
   proposicao Proposicao @relation(fields: [proposicaoId], references: [id])
+}
+
+// Presença dos vereadores na sessão.
+model SessaoPresenca {
+  id            String   @id @default(cuid())
+  sessaoId      String
+  vereadorId    String
+  status        String   @default("presente") // presente | ausente | justificado
+  justificativa String?
+  createdAt     DateTime @default(now())
+
+  sessao   Sessao   @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation(fields: [vereadorId], references: [id])
+
+  @@unique([sessaoId, vereadorId])
+}
+
+// Voto nominal em plenário. origem: 'proposicao' (tabela Proposicao) | 'segov' | 'requerimento'.
+// rodada permite 1ª e 2ª votação do mesmo item na mesma sessão.
+model VotoPlenario {
+  id         String   @id @default(cuid())
+  sessaoId   String
+  origem     String
+  refId      String
+  rodada     Int      @default(1)
+  vereadorId String
+  voto       String   // sim | nao | abstencao
+  createdAt  DateTime @default(now())
+
+  sessao   Sessao   @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+  vereador Vereador @relation(fields: [vereadorId], references: [id])
+
+  @@unique([sessaoId, origem, refId, rodada, vereadorId])
+  @@index([refId])
 }
 
 // Item da pauta que aponta para o cadastro de proposições (Segov) ou de requerimentos,
