@@ -10,6 +10,7 @@ import { chavesDoConjunto } from '@/lib/fluxo-conjunto'
 import RegimePrazo from '../../_components/RegimePrazo'
 import AutoriaRelatoria from '../../_components/AutoriaRelatoria'
 import AnexosAnexadas from '../../_components/AnexosAnexadas'
+import AcompanhamentoNorma from '../../_components/AcompanhamentoNorma'
 
 const TIPOS = ['PL', 'PLC', 'PDL', 'RES', 'PELO']
 const STATUS_LIST = ['Aguardando', 'Em análise', 'Aprovado', 'Sancionado', 'Promulgado', 'Rejeitado', 'Arquivado', 'Retirado']
@@ -1301,6 +1302,8 @@ export default function EditarSeggovPage() {
         <AutoriaRelatoria segovId={id} vereadores={vereadores} comissoes={comissoes.map((c: any) => c.nome)} inputClass={inp} />
 
         <AnexosAnexadas segovId={id} inputClass={inp} />
+
+        <AcompanhamentoNorma segovId={id} tipoProposicao={form.tipo} ementa={form.ementa} inputClass={inp} />
 
         {/* ─── FLUXO DE TRAMITAÇÃO ─── */}
         <div className="border-t border-gray-100 pt-5">

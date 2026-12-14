@@ -70,12 +70,15 @@ export default function SessoesPage() {
             {agendadas.length} em aberto · {encerradas.length} encerrada(s)
           </p>
         </div>
+        <div className="flex items-center gap-4">
+        <Link href="/dashboard/sessoes/reunioes" className="text-sm text-blue-700 hover:underline">Reuniões de comissão</Link>
         <button
           onClick={() => setModal(true)}
           className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition"
         >
           + Nova Sessão
         </button>
+        </div>
       </div>
 
       <div className="max-w-sm">

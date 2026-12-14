@@ -117,6 +117,7 @@ model Comissao {
   membros     ComissaoMembro[]
   analistas   Analista[]
   tramitacoes ProposicaoComissao[]
+  reunioes    ReuniaoComissao[]
 }
 
 model ComissaoMembro {
@@ -349,6 +350,8 @@ model Segov {
   anexos     SegovAnexo[]
   anexadas   SegovAnexada[]  @relation("SegovPrincipal")
   anexadaEm  SegovAnexada[]  @relation("SegovAnexadaA")
+  acompanhamentos SegovAcompanhamento[]
+  normas     NormaJuridica[]
 
   @@index([status])
   @@index([ano])
@@ -421,6 +424,72 @@ model SegovAnexada {
 
   @@unique([segovId, anexadaId])
   @@index([anexadaId])
+}
+
+// Reunião de comissão com a pauta de matérias a apreciar.
+model ReuniaoComissao {
+  id         String   @id @default(cuid())
+  comissaoId String
+  data       DateTime
+  hora       String?
+  local      String?
+  status     String   @default("agendada") // agendada | realizada | cancelada
+  observacao String?
+  createdAt  DateTime @default(now())
+
+  comissao Comissao            @relation(fields: [comissaoId], references: [id])
+  itens    PautaReuniaoItem[]
+
+  @@index([comissaoId])
+  @@index([data])
+}
+
+model PautaReuniaoItem {
+  id         String  @id @default(cuid())
+  reuniaoId  String
+  origem     String  // 'segov' | 'requerimento'
+  refId      String
+  ordem      Int
+  resultado  String? // favoravel | contrario | vista | adiado | retirado
+  observacao String?
+
+  reuniao ReuniaoComissao @relation(fields: [reuniaoId], references: [id], onDelete: Cascade)
+
+  @@unique([reuniaoId, origem, refId])
+  @@index([refId])
+}
+
+// Pessoa que quer receber aviso por e-mail quando a situação da proposição muda (cadastrada pela equipe).
+model SegovAcompanhamento {
+  id        String   @id @default(cuid())
+  segovId   String
+  email     String
+  token     String   @unique @default(cuid()) // usado só no link de cancelamento
+  criadoPor String
+  createdAt DateTime @default(now())
+
+  segov Segov @relation(fields: [segovId], references: [id], onDelete: Cascade)
+
+  @@unique([segovId, email])
+}
+
+// Lei, decreto legislativo ou resolução gerada a partir de uma proposição aprovada.
+model NormaJuridica {
+  id              String    @id @default(cuid())
+  tipo            String    // Lei Ordinária | Lei Complementar | Decreto Legislativo | Resolução | Emenda à Lei Orgânica
+  numero          Int
+  ano             Int
+  data            DateTime
+  ementa          String
+  dataPublicacao  DateTime?
+  observacao      String?
+  segovId         String?
+  createdAt       DateTime  @default(now())
+
+  segov Segov? @relation(fields: [segovId], references: [id], onDelete: SetNull)
+
+  @@unique([tipo, numero, ano])
+  @@index([segovId])
 }
 
 model ConfigOpcao {
