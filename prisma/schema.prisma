@@ -250,6 +250,7 @@ model Sessao {
   cadastros PautaCadastro[]
   presencas SessaoPresenca[]
   votosPlenario VotoPlenario[]
+  resultadosVotacao ResultadoVotacaoItem[]
 }
 
 model PautaItem {
@@ -298,6 +299,23 @@ model VotoPlenario {
 
   @@unique([sessaoId, origem, refId, rodada, vereadorId])
   @@index([refId])
+}
+
+// Resultado escolhido (com o quórum) para a votação de um item. O nome vem da tabela auxiliar
+// "Resultados de votação" e fica copiado aqui, para o registro não mudar se a lista for editada depois.
+model ResultadoVotacaoItem {
+  id        String   @id @default(cuid())
+  sessaoId  String
+  origem    String
+  refId     String
+  rodada    Int      @default(1)
+  rotulo    String
+  contaComo String?  // aprovado | reprovado
+  createdAt DateTime @default(now())
+
+  sessao Sessao @relation(fields: [sessaoId], references: [id], onDelete: Cascade)
+
+  @@unique([sessaoId, origem, refId, rodada])
 }
 
 // Item da pauta que aponta para o cadastro de proposições (Segov) ou de requerimentos,

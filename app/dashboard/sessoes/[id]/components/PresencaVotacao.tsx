@@ -8,6 +8,12 @@ export function PainelPresenca({ sessaoId, aberta, onMudou }: { sessaoId: string
   const [lista, setLista] = useState<Pres[]>([])
   const [mostrar, setMostrar] = useState(false)
   const [erro, setErro] = useState("")
+  // motivos cadastrados em Configurações > Tabelas auxiliares; vazio = texto livre como antes
+  const [motivos, setMotivos] = useState<string[]>([])
+  useEffect(() => {
+    fetch("/api/config-opcoes?tipo=aux_tipo_justificativa").then(r => r.json())
+      .then(d => setMotivos(Array.isArray(d) ? d.map((o: { nome: string }) => o.nome) : [])).catch(() => {})
+  }, [])
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/sessoes/${sessaoId}/presenca`).then(x => x.json())
@@ -59,8 +65,11 @@ export function PainelPresenca({ sessaoId, aberta, onMudou }: { sessaoId: string
                     <option value="ausente">Ausente</option><option value="justificado">Falta justificada</option>
                   </select>
                   {v.status === "justificado" && (
-                    <input value={v.justificativa} onChange={e => mudar(v.id, "justificativa", e.target.value)} placeholder="Justificativa"
-                      className="border border-gray-300 rounded px-2 py-0.5 text-xs w-44" />
+                    <>
+                      <input value={v.justificativa} onChange={e => mudar(v.id, "justificativa", e.target.value)} placeholder="Justificativa"
+                        list={motivos.length ? "motivos-justificativa" : undefined} className="border border-gray-300 rounded px-2 py-0.5 text-xs w-44" />
+                      {motivos.length > 0 && <datalist id="motivos-justificativa">{motivos.map(m => <option key={m} value={m} />)}</datalist>}
+                    </>
                   )}
                 </>
               ) : <span className="text-xs text-gray-500">{v.status ?? "—"}</span>}
@@ -89,11 +98,20 @@ export function VotacaoNominal({ sessaoId, origem, refId, aberta, onResultado }:
   const [pl, setPl] = useState<Resumo | null>(null)
   const [resultado, setResultado] = useState("")
   const [erro, setErro] = useState("")
+  // resultados com quórum cadastrados em Configurações; vazio = só o placar, como antes
+  const [opcoes, setOpcoes] = useState<{ id: string; nome: string; codigo: string | null }[]>([])
+  const [escolhido, setEscolhido] = useState<{ rotulo: string; contaComo: string | null } | null>(null)
+  const [opcaoId, setOpcaoId] = useState("")
   const q = `origem=${origem}&refId=${refId}`
 
   const carregar = useCallback(async () => {
     const r = await fetch(`/api/sessoes/${sessaoId}/votacao?${q}`).then(x => x.json())
     setVotantes(r.vereadores ?? []); setPl(r.placar ?? null); setResultado(r.resultado ?? "")
+    setEscolhido(r.resultadoEscolhido ?? null)
+    const ops = await fetch("/api/config-opcoes?tipo=aux_resultado_votacao").then(x => x.json()).catch(() => [])
+    const lista = Array.isArray(ops) ? ops : []
+    setOpcoes(lista)
+    setOpcaoId(lista.find((o: { nome: string }) => o.nome === r.resultadoEscolhido?.rotulo)?.id ?? "")
   }, [sessaoId, q])
   useEffect(() => { if (aberto) carregar() }, [aberto, carregar])
 
@@ -101,7 +119,7 @@ export function VotacaoNominal({ sessaoId, origem, refId, aberta, onResultado }:
     setErro("")
     const votos = votantes.filter(v => v.voto).map(v => ({ vereadorId: v.id, voto: v.voto }))
     const res = await fetch(`/api/sessoes/${sessaoId}/votacao`, {
-      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origem, refId, votos }),
+      method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ origem, refId, votos, ...(opcoes.length ? { resultadoOpcaoId: opcaoId || null } : {}) }),
     })
     if (!res.ok) setErro((await res.json().catch(() => ({}))).error || "Não foi possível salvar")
     carregar()
@@ -127,13 +145,30 @@ export function VotacaoNominal({ sessaoId, origem, refId, aberta, onResultado }:
         {votantes.length === 0 && <p className="text-xs text-gray-400">Nenhum vereador presente. Registre a presença antes.</p>}
       </div>
       {pl && <p className="text-xs mt-2"><b>Placar:</b> {pl.sim} sim · {pl.nao} não · {pl.abstencao} abstenção(ões) — {ROTULO[resultado] ?? ""} <span className="text-gray-400">(maioria simples)</span></p>}
+      {opcoes.length > 0 && (
+        <div className="mt-2 flex items-center gap-2 text-xs">
+          <span className="font-semibold">Resultado:</span>
+          {aberta ? (
+            <select value={opcaoId} onChange={e => setOpcaoId(e.target.value)} className="border border-gray-300 rounded px-2 py-0.5 max-w-xs">
+              <option value="">Sem resultado escolhido</option>
+              {opcoes.map(o => <option key={o.id} value={o.id}>{o.nome}</option>)}
+            </select>
+          ) : <span>{escolhido?.rotulo ?? "—"}</span>}
+          {aberta && !opcaoId && escolhido && <span className="text-gray-400">(registrado: {escolhido.rotulo})</span>}
+        </div>
+      )}
       <div className="flex gap-3 mt-2 items-center">
         {aberta && <button onClick={salvar} className="bg-green-600 text-white px-3 py-1 rounded text-xs">Salvar votos</button>}
-        {aberta && onResultado && (resultado === "aprovado" || resultado === "reprovado") && (
-          <button onClick={() => onResultado(resultado as "aprovado" | "reprovado")} className="text-xs text-blue-700 hover:underline">
-            Usar como resultado do item
-          </button>
-        )}
+        {aberta && onResultado && (() => {
+          // o resultado escolhido (com quórum) manda; sem ele, vale a maioria simples dos votos
+          const sugerido = escolhido?.contaComo === "aprovado" || escolhido?.contaComo === "reprovado" ? escolhido.contaComo
+            : (resultado === "aprovado" || resultado === "reprovado" ? resultado : null)
+          return sugerido ? (
+            <button onClick={() => onResultado(sugerido as "aprovado" | "reprovado")} className="text-xs text-blue-700 hover:underline">
+              Usar como resultado do item ({sugerido})
+            </button>
+          ) : null
+        })()}
         <button onClick={() => setAberto(false)} className="text-xs text-gray-500">Fechar</button>
       </div>
       {erro && <p className="text-xs text-red-600 mt-1">{erro}</p>}
