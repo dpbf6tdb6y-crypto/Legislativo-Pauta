@@ -71,6 +71,18 @@ jobs:
             if (db.length < 10 || n('passed') < 60 || n('failed') > 0) process.exit(1);
           "
 
+      # Roda o mesmo build que a VPS faz dentro do Docker. Sem isso, um build quebrado (como o de 15/12/2026, em que a
+      # tela de ações em lote puxou código de servidor para o navegador: "Can't resolve 'fs'") passava nos testes, entrava
+      # na main e só aparecia na hora de publicar. O GAVIX tem esse mesmo passo no CI dele.
+      - name: Build de produção
+        run: npm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+          DOCKER_BUILD: '1'
+          NEXT_TELEMETRY_DISABLED: '1'
+          NEXTAUTH_SECRET: segredo-so-para-o-build-do-ci
+          NEXTAUTH_URL: http://localhost:3000
+
       - name: Setup Python
         uses: actions/setup-python@v5
         with:

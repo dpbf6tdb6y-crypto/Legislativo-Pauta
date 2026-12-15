@@ -1,8 +1,8 @@
 // Ações em lote sobre proposições selecionadas na lista.
 import { validarAnexada } from "./segov-anexos"
 
-export const STATUS_VALIDOS = ["Aguardando", "Em análise", "Aprovado", "Sancionado", "Promulgado", "Rejeitado", "Arquivado", "Retirado"] as const
-export const MAX_LOTE = 200
+// As constantes ficam em segov-lote-constantes.ts (a tela de navegador usa e não pode puxar este arquivo: ele depende de "fs").
+export { STATUS_VALIDOS, MAX_LOTE } from "./segov-lote-constantes"
 
 /**
  * Decide quais matérias podem ser anexadas à principal. Cada uma é conferida com as mesmas regras da tela individual,
