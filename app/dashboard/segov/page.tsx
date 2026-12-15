@@ -10,6 +10,7 @@ import FiltroVereadorSelect from '@/app/components/FiltroVereadorSelect'
 import FiltroPoder, { Poder } from '@/app/components/FiltroPoder'
 import PasswordInput from '@/app/components/PasswordInput'
 import { usePermissao } from '@/lib/usePermissao'
+import AcoesLote from './_components/AcoesLote'
 import { useSession } from 'next-auth/react'
 import PesquisaProposicoes, { type FiltrosPesquisa } from './_components/PesquisaProposicoes'
 import { chavesDoConjunto } from '@/lib/fluxo-conjunto'
@@ -133,6 +134,7 @@ export default function SeggovPage() {
   const podeImportar = usePermissao('podeImportar')
   const podeExportar = usePermissao('podeExportar')
   const podeExcluir = usePermissao('podeExcluir')
+  const podeEditar = usePermissao('podeEditar')
   // quem só visualiza não abre a tela de edição ao clicar no cartão
   const podeAbrirEdicao = usePermissao('podeEditar')
   const [itens, setItens] = useState<any[]>([])
@@ -366,6 +368,9 @@ export default function SeggovPage() {
           {/* Antes do "+ Nova Proposição" de propósito — longe do
               "Relatório" (que fica mais à direita), pra não ser clicado sem
               querer no lugar de outro botão. Só aparece com seleção. */}
+          {podeEditar && selecionados.size > 0 && (
+            <AcoesLote ids={Array.from(selecionados)} opcoes={itens} aoTerminar={() => { setSelecionados(new Set()); carregar() }} />
+          )}
           {podeExcluir && selecionados.size > 0 && (
             <button onClick={() => setModalExcluir(true)} disabled={excluindo}
               className={`${btn} text-white bg-red-400 hover:bg-red-500 disabled:opacity-60`}>
@@ -376,6 +381,7 @@ export default function SeggovPage() {
               Excluir {selecionados.size} selecionado{selecionados.size > 1 ? 's' : ''}
             </button>
           )}
+          <Link href="/dashboard/segov/protocolo" className="text-sm text-blue-700 hover:underline px-2">Protocolo</Link>
           <Link href="/dashboard/segov/normas" className="text-sm text-blue-700 hover:underline px-2">Normas</Link>
           {podeCriar && (
             <Link href="/dashboard/segov/novo"
