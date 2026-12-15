@@ -1,8 +1,9 @@
 'use client'
 import { useCallback, useEffect, useState } from 'react'
+import { useOpcoesAuxiliares } from './useOpcoesAuxiliares'
 
 type Pessoa = { id: string; nome: string }
-type Autoria = { id: string; vereadorId: string; principal: boolean; vereador: Pessoa }
+type Autoria = { id: string; vereadorId: string; principal: boolean; tipoAutor: string | null; vereador: Pessoa }
 type Relatoria = { id: string; comissao: string; designadoEm: string; destituidoEm: string | null; motivoFim: string | null; vereador: Pessoa }
 
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('pt-BR') : '')
@@ -21,6 +22,10 @@ export default function AutoriaRelatoria({ segovId, vereadores, comissoes, input
   const [comissao, setComissao] = useState('')
   const [data, setData] = useState(() => new Date().toISOString().slice(0, 10))
   const [erro, setErro] = useState('')
+  const tiposAutor = useOpcoesAuxiliares('aux_tipo_autor')
+  const motivosFim = useOpcoesAuxiliares('aux_fim_relatoria')
+  const [encerrando, setEncerrando] = useState<string | null>(null)
+  const [motivoFim, setMotivoFim] = useState('')
 
   const carregar = useCallback(async () => {
     const [a, r] = await Promise.all([
@@ -51,8 +56,16 @@ export default function AutoriaRelatoria({ segovId, vereadores, comissoes, input
     else { setRelator('') }
     carregar()
   }
-  async function destituir(rid: string) {
-    const motivo = prompt('Motivo do fim da relatoria (opcional):') ?? ''
+  async function definirTipoAutor(aid: string, tipoAutor: string) {
+    await fetch(`/api/segov/${segovId}/autoria/${aid}`, {
+      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tipoAutor }),
+    })
+    carregar()
+  }
+  async function destituir(rid: string, escolhido?: string) {
+    // com a tabela "Tipos de fim de relatoria" preenchida o motivo é escolhido nela; sem ela, continua o campo livre
+    const motivo = escolhido ?? (motivosFim.length ? '' : prompt('Motivo do fim da relatoria (opcional):') ?? '')
+    setEncerrando(null); setMotivoFim('')
     await fetch(`/api/segov/${segovId}/relatoria/${rid}`, {
       method: 'PATCH', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ motivoFim: motivo }),
@@ -78,6 +91,13 @@ export default function AutoriaRelatoria({ segovId, vereadores, comissoes, input
           {autores.map(a => (
             <span key={a.id} className="inline-flex items-center gap-1 bg-gray-100 rounded-full px-3 py-1 text-xs">
               {a.vereador.nome}{a.principal && <b className="text-green-700"> · principal</b>}
+              {tiposAutor.length > 0 && (
+                <select value={a.tipoAutor ?? ''} onChange={e => definirTipoAutor(a.id, e.target.value)} className="text-xs bg-transparent border-0 p-0" title="Tipo de autor">
+                  <option value="">tipo…</option>
+                  {a.tipoAutor && !tiposAutor.includes(a.tipoAutor) && <option value={a.tipoAutor}>{a.tipoAutor}</option>}
+                  {tiposAutor.map(t => <option key={t} value={t}>{t}</option>)}
+                </select>
+              )}
               {!a.principal && <button type="button" className="text-blue-700 ml-1" onClick={() => salvarAutores(ids, a.vereadorId)}>tornar principal</button>}
               <button type="button" className="text-red-600 ml-1" onClick={() => salvarAutores(ids.filter(i => i !== a.vereadorId), principal)}>×</button>
             </span>
@@ -101,7 +121,17 @@ export default function AutoriaRelatoria({ segovId, vereadores, comissoes, input
             <li key={r.id} className="text-sm flex flex-wrap items-center gap-2">
               <b>{r.vereador.nome}</b> <span className="text-gray-500">— {r.comissao}</span>
               <span className="text-xs text-gray-400">desde {fmt(r.designadoEm)}{r.destituidoEm ? ` até ${fmt(r.destituidoEm)}${r.motivoFim ? ` (${r.motivoFim})` : ''}` : ''}</span>
-              {!r.destituidoEm && <button type="button" className="text-xs text-orange-700" onClick={() => destituir(r.id)}>encerrar</button>}
+              {!r.destituidoEm && encerrando !== r.id && <button type="button" className="text-xs text-orange-700" onClick={() => (motivosFim.length ? setEncerrando(r.id) : destituir(r.id))}>encerrar</button>}
+              {encerrando === r.id && (
+                <span className="inline-flex items-center gap-1">
+                  <select value={motivoFim} onChange={e => setMotivoFim(e.target.value)} className="text-xs border rounded px-1">
+                    <option value="">Motivo…</option>
+                    {motivosFim.map(m => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                  <button type="button" className="text-xs text-orange-700" onClick={() => destituir(r.id, motivoFim)}>confirmar</button>
+                  <button type="button" className="text-xs text-gray-500" onClick={() => setEncerrando(null)}>cancelar</button>
+                </span>
+              )}
               <button type="button" className="text-xs text-red-600" onClick={() => apagar(r.id)}>apagar</button>
             </li>
           ))}

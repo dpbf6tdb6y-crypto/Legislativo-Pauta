@@ -10,6 +10,7 @@ import { chavesDoConjunto } from '@/lib/fluxo-conjunto'
 import RegimePrazo from '../../_components/RegimePrazo'
 import AutoriaRelatoria from '../../_components/AutoriaRelatoria'
 import AnexosAnexadas from '../../_components/AnexosAnexadas'
+import AssuntoSegov from '../../_components/AssuntoSegov'
 import AcompanhamentoNorma from '../../_components/AcompanhamentoNorma'
 
 const TIPOS = ['PL', 'PLC', 'PDL', 'RES', 'PELO']
@@ -1299,6 +1300,7 @@ export default function EditarSeggovPage() {
 
         <RegimePrazo valor={form} onChange={set} inputClass={inp} />
 
+        <AssuntoSegov segovId={id} inputClass={inp} />
         <AutoriaRelatoria segovId={id} vereadores={vereadores} comissoes={comissoes.map((c: any) => c.nome)} inputClass={inp} />
 
         <AnexosAnexadas segovId={id} inputClass={inp} />

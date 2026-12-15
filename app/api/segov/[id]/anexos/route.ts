@@ -13,7 +13,7 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
   const itens = await prisma.segovAnexo.findMany({
     where: { segovId: params.id, removidoEm: null },
     orderBy: { enviadoEm: "desc" },
-    select: { id: true, tipo: true, nome: true, bytes: true, sha256: true, enviadoPor: true, enviadoEm: true },
+    select: { id: true, tipo: true, tipoDocumento: true, nome: true, bytes: true, sha256: true, enviadoPor: true, enviadoEm: true },
   });
   return NextResponse.json(itens);
 }
@@ -38,6 +38,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     if (n >= MAX_ACESSORIOS) return NextResponse.json({ error: `No máximo ${MAX_ACESSORIOS} documentos acessórios` }, { status: 400 });
   }
 
+  const tipoDocumento = tipo === "acessorio" ? String(form.get("tipoDocumento") ?? "").trim().slice(0, 120) || null : null;
   const quem = session.user?.name ?? "usuário";
   let hash: string;
   const buf = Buffer.from(await arquivo.arrayBuffer());
@@ -51,7 +52,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     });
   }
   const item = await prisma.segovAnexo.create({
-    data: { segovId: params.id, tipo, nome: nomeSeguro(arquivo.name), bytes: buf.length, sha256: hash, enviadoPor: quem },
+    data: { segovId: params.id, tipo, nome: nomeSeguro(arquivo.name), bytes: buf.length, sha256: hash, enviadoPor: quem, tipoDocumento },
   });
   return NextResponse.json(item, { status: 201 });
 }
