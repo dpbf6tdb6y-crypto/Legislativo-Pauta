@@ -25,3 +25,14 @@ export function proximoNumero(existentes: { tipo: string; ano: number; numero: n
 }
 
 export const rotuloNorma = (n: { tipo: string; numero: number; ano: number }) => `${n.tipo} nº ${n.numero}/${n.ano}`
+
+/** Tipos fixos mais os cadastrados em Configurações (sem repetir, ignorando maiúsculas). */
+export function tiposNormaDisponiveis(extras: string[]): string[] {
+  const vistos = new Set<string>()
+  const lista: string[] = []
+  for (const t of [...TIPOS_NORMA, ...extras.map(e => e.trim()).filter(Boolean)]) {
+    const k = t.toLowerCase()
+    if (!vistos.has(k)) { vistos.add(k); lista.push(t) }
+  }
+  return lista
+}

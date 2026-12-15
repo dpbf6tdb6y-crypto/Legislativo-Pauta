@@ -506,13 +506,33 @@ model NormaJuridica {
   ementa          String
   dataPublicacao  DateTime?
   observacao      String?
+  assunto         String?   // nome escolhido em aux_assunto_norma
   segovId         String?
   createdAt       DateTime  @default(now())
 
   segov Segov? @relation(fields: [segovId], references: [id], onDelete: SetNull)
+  vinculosDe   NormaVinculo[] @relation("NormaVinculoOrigem")
+  vinculosPara NormaVinculo[] @relation("NormaVinculoAlvo")
 
   @@unique([tipo, numero, ano])
   @@index([segovId])
+}
+
+/// Vínculo entre duas normas (ex.: "altera", "revoga"). Os dois textos são copiados da tabela auxiliar na hora de criar.
+model NormaVinculo {
+  id        String   @id @default(cuid())
+  origemId  String
+  alvoId    String
+  ativo     String   // forma ativa: "altera"
+  passivo   String   // forma passiva: "alterada por"
+  criadoPor String?
+  createdAt DateTime @default(now())
+
+  origem NormaJuridica @relation("NormaVinculoOrigem", fields: [origemId], references: [id], onDelete: Cascade)
+  alvo   NormaJuridica @relation("NormaVinculoAlvo", fields: [alvoId], references: [id], onDelete: Cascade)
+
+  @@unique([origemId, alvoId, ativo])
+  @@index([alvoId])
 }
 
 model ConfigOpcao {

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { tipoNormaDaProposicao, proximoNumero, rotuloNorma } from "./norma-juridica"
+import { tipoNormaDaProposicao, proximoNumero, rotuloNorma, tiposNormaDisponiveis, TIPOS_NORMA } from "./norma-juridica"
 
 describe("tipo da norma", () => {
   it("projeto de lei vira lei ordinária e os demais seguem o tipo", () => {
@@ -28,5 +28,17 @@ describe("próximo número", () => {
   it("começa em 1 quando não há nenhum", () => {
     expect(proximoNumero(n, "Decreto Legislativo", 2026)).toBe(1)
     expect(rotuloNorma({ tipo: "Lei Ordinária", numero: 42, ano: 2026 })).toBe("Lei Ordinária nº 42/2026")
+  })
+})
+
+describe("tiposNormaDisponiveis", () => {
+  it("sem extras devolve só os fixos", () => {
+    expect(tiposNormaDisponiveis([])).toEqual([...TIPOS_NORMA])
+  })
+  it("acrescenta os cadastrados sem repetir", () => {
+    const r = tiposNormaDisponiveis(["Portaria", "lei ordinária", " Portaria "])
+    expect(r).toContain("Portaria")
+    expect(r.filter(t => t.toLowerCase() === "lei ordinária")).toHaveLength(1)
+    expect(r.filter(t => t === "Portaria")).toHaveLength(1)
   })
 })
