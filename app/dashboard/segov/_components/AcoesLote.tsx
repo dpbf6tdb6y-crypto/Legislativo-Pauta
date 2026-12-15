@@ -1,6 +1,6 @@
 "use client"
 import { useState } from "react"
-import { STATUS_VALIDOS } from "@/lib/segov-lote"
+import { STATUS_VALIDOS } from "@/lib/segov-lote-constantes"
 
 type Opcao = { id: string; tipo: string; numero: string; ano: number }
 
