@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useOpcoesAuxiliares } from "@/app/dashboard/segov/_components/useOpcoesAuxiliares";
 
 type Vereador = { id: string; nome: string; partido: string; cargo?: string; poder: string };
 type Membro = { id: string; vereador: Vereador; papel: string };
@@ -27,6 +29,7 @@ export default function ComissoesPage() {
   const [nome, setNome] = useState("");
   const [sigla, setSigla] = useState("");
   const [tipo, setTipo] = useState("permanente");
+  const tiposExtras = useOpcoesAuxiliares("aux_tipo_comissao");
   const [membros, setMembros] = useState<{ papel: string; vereadorId: string }[]>(
     papeis.map((p) => ({ papel: p, vereadorId: "" }))
   );
@@ -84,6 +87,7 @@ export default function ComissoesPage() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Comissões</h1>
+          <Link href="/dashboard/comissoes/audiencias" className="text-xs text-blue-700 ml-3">Audiências públicas</Link>
           <p className="text-gray-500 text-sm">{lista.filter(c => c.ativa).length} ativas</p>
         </div>
         <button onClick={abrirNovo} className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition">
@@ -104,8 +108,8 @@ export default function ComissoesPage() {
                     </span>
                   )}
                 </div>
-                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${c.tipo === "permanente" ? "bg-blue-100 text-blue-700" : "bg-purple-100 text-purple-700"}`}>
-                  {c.tipo === "permanente" ? "Permanente" : "Especial"}
+                <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${c.tipo === "permanente" ? "bg-blue-100 text-blue-700" : c.tipo === "especial" ? "bg-purple-100 text-purple-700" : "bg-gray-100 text-gray-700"}`}>
+                  {c.tipo === "permanente" ? "Permanente" : c.tipo === "especial" ? "Especial" : c.tipo}
                 </span>
               </div>
               <div className="flex gap-2">
@@ -163,6 +167,7 @@ export default function ComissoesPage() {
                 <select value={tipo} onChange={(e) => setTipo(e.target.value)} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
                   <option value="permanente">Permanente</option>
                   <option value="especial">Especial</option>
+                  {tiposExtras.filter(t => !["permanente", "especial"].includes(t.toLowerCase())).map(t => <option key={t} value={t}>{t}</option>)}
                 </select>
               </div>
               <div>
