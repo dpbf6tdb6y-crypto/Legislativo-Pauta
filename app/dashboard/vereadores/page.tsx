@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { useToast } from "@/contexts/toast";
 import { usePermissao } from "@/lib/usePermissao";
+import { useOpcoesAuxiliares } from "@/app/dashboard/segov/_components/useOpcoesAuxiliares";
+import Link from "next/link";
 
 type Vereador = {
   id: string; nome: string; apelido?: string | null; partido: string; legislatura: string;
@@ -48,6 +50,7 @@ export default function VereadoresPage() {
   const [mesclando, setMesclando] = useState<string | null>(null);
   const [escolhaPrincipal, setEscolhaPrincipal] = useState<Record<string, string>>({});
   const [configMesaAberta, setConfigMesaAberta] = useState(false);
+  const cargosExtras = useOpcoesAuxiliares("aux_cargo_mesa");
   const [salvandoCargo, setSalvandoCargo] = useState<string | null>(null);
 
   async function carregar() {
@@ -155,7 +158,7 @@ export default function VereadoresPage() {
   const executivo = listaFiltrada.filter(v => v.poder === "executivo");
 
   function Card({ v }: { v: Vereador }) {
-    const badge = v.cargo ? cargoBadge[v.cargo] : null;
+    const badge = v.cargo ? (cargoBadge[v.cargo] ?? { label: v.cargo, bg: "#4b5563", color: "#fff" }) : null;
     return (
       <div className={`bg-white rounded-xl shadow-sm p-5 ${!v.ativo ? "opacity-60" : ""}`} style={badge ? { borderTop: `4px solid ${badge.bg}` } : {}}>
         <div className="flex items-start justify-between mb-2">
@@ -209,6 +212,7 @@ export default function VereadoresPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-gray-800">Vereadores / Executivo</h1>
+          <Link href="/dashboard/vereadores/frentes" className="text-xs text-blue-700">Frentes parlamentares</Link>
           <p className="text-gray-500 text-sm">{listaFiltrada.length} cadastro(s) — {lista.filter(v => v.ativo).length} ativo(s), {lista.filter(v => !v.ativo).length} inativo(s)</p>
           <p className="text-gray-400 text-xs mt-0.5">{vereadoresAtivosLegislatura} vereador(es) ativo(s) na legislatura atual</p>
         </div>
@@ -384,7 +388,7 @@ export default function VereadoresPage() {
                   {form.poder === "executivo" ? "Cargo" : "Cargo na Mesa Diretora"}
                 </label>
                 <select value={form.cargo} onChange={(e) => setForm({ ...form, cargo: e.target.value })} className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
-                  {(form.poder === "executivo" ? cargosExecutivo : cargosMesa).map(o => (
+                  {(form.poder === "executivo" ? cargosExecutivo : [...cargosMesa, ...cargosExtras.filter(c => !cargosMesa.some(m => m.label.toLowerCase() === c.toLowerCase())).map(c => ({ value: c, label: c }))]).map(o => (
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>

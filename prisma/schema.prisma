@@ -64,6 +64,7 @@ model Vereador {
   votosPlenario   VotoPlenario[]
   segovAutorias  SegovAutoria[]       @relation("SegovAutoriaVereador")
   segovRelatorias SegovRelatoria[]    @relation("SegovRelatoriaVereador")
+  frentes         FrenteMembro[]
 
   @@index([nome])
   @@index([ativo])
@@ -118,6 +119,7 @@ model Comissao {
   analistas   Analista[]
   tramitacoes ProposicaoComissao[]
   reunioes    ReuniaoComissao[]
+  audiencias  AudienciaPublica[]
 }
 
 model ComissaoMembro {
@@ -367,6 +369,7 @@ model Segov {
   autorias   SegovAutoria[]
   relatorias SegovRelatoria[]
   anexos     SegovAnexo[]
+  audiencias AudienciaPublica[]
   anexadas   SegovAnexada[]  @relation("SegovPrincipal")
   anexadaEm  SegovAnexada[]  @relation("SegovAnexadaA")
   acompanhamentos SegovAcompanhamento[]
@@ -1566,4 +1569,48 @@ model AccessLogScreen {
 
   @@index([accessLogId, id])
   @@map("access_log_screens")
+}
+
+/// Frente parlamentar (grupo de vereadores em torno de um tema). Só os vereadores já cadastrados no SEGOV.
+model FrenteParlamentar {
+  id        String   @id @default(cuid())
+  nome      String   @unique
+  descricao String?
+  ativa     Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  membros FrenteMembro[]
+}
+
+model FrenteMembro {
+  id         String   @id @default(cuid())
+  frenteId   String
+  vereadorId String
+  createdAt  DateTime @default(now())
+
+  frente   FrenteParlamentar @relation(fields: [frenteId], references: [id], onDelete: Cascade)
+  vereador Vereador          @relation(fields: [vereadorId], references: [id])
+
+  @@unique([frenteId, vereadorId])
+  @@index([vereadorId])
+}
+
+/// Audiência pública. O tipo é um nome de Configurações > Tabelas auxiliares (aux_tipo_audiencia), copiado.
+model AudienciaPublica {
+  id         String    @id @default(cuid())
+  tipo       String?
+  titulo     String
+  data       DateTime
+  local      String?
+  comissaoId String?
+  segovId    String?
+  observacao String?
+  createdAt  DateTime  @default(now())
+
+  comissao Comissao? @relation(fields: [comissaoId], references: [id], onDelete: SetNull)
+  segov    Segov?    @relation(fields: [segovId], references: [id], onDelete: SetNull)
+
+  @@index([data])
+  @@index([comissaoId])
+  @@index([segovId])
 }
