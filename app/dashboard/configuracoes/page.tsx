@@ -1,14 +1,16 @@
 'use client'
 import { useEffect, useState } from 'react'
+import TabelasAuxiliares from './_components/TabelasAuxiliares'
 
 type Opcao = { id: string; tipo: string; nome: string; codigo: string | null; ativo: boolean; ordem: number }
-type Tipo = 'origem' | 'categoria' | 'secretaria' | 'tipos'
+type Tipo = 'origem' | 'categoria' | 'secretaria' | 'tipos' | 'auxiliares'
 
 const ABAS: { id: Tipo; label: string }[] = [
   { id: 'origem',     label: 'Origens' },
   { id: 'categoria',  label: 'Categorias' },
   { id: 'secretaria', label: 'Secretarias Responsáveis' },
   { id: 'tipos',      label: 'Tipos' },
+  { id: 'auxiliares', label: 'Tabelas auxiliares' },
 ]
 
 function QuadranteTipos({ tipo, titulo, placeholder, comCodigo }: { tipo: string; titulo: string; placeholder: string; comCodigo?: boolean }) {
@@ -153,7 +155,7 @@ export default function ConfiguracoesPage() {
   const [editNome, setEditNome] = useState('')
 
   async function carregar(tipo: Tipo) {
-    if (tipo === 'tipos') return
+    if (tipo === 'tipos' || tipo === 'auxiliares') return
     const res = await fetch(`/api/config-opcoes?tipo=${tipo}&incluirInativos=1`)
     const data = await res.json()
     setOpcoes(data)
@@ -219,7 +221,9 @@ export default function ConfiguracoesPage() {
         ))}
       </div>
 
-      {aba === 'tipos' ? (
+      {aba === 'auxiliares' ? (
+        <TabelasAuxiliares />
+      ) : aba === 'tipos' ? (
         <div className="grid gap-4 sm:grid-cols-2">
           <QuadranteTipos tipo="tipo_requerimento" titulo="Tipos de Requerimento" placeholder="Ex: Requerimento" comCodigo />
           <QuadranteTipos tipo="tipo_proposicao" titulo="Tipos de Proposição" placeholder="Ex: Projeto de Lei Ordinária" />
