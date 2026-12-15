@@ -207,6 +207,7 @@ export default function ConfiguracoesPage() {
       <div>
         <h1 className="text-xl font-bold text-gray-800">Configurações</h1>
         <p className="text-sm text-gray-500">Gerencie as opções dos dropdowns de Requerimentos, Proposições e TAGs</p>
+        <a href="/dashboard/configuracoes/ficha" className="text-xs text-blue-700 hover:underline">Ficha da Casa</a>
       </div>
 
       {/* Abas */}

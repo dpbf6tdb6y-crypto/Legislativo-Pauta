@@ -381,6 +381,7 @@ export default function SeggovPage() {
               Excluir {selecionados.size} selecionado{selecionados.size > 1 ? 's' : ''}
             </button>
           )}
+          <Link href="/dashboard/segov/relatorios" className="text-sm text-blue-700 hover:underline px-2">Relatórios</Link>
           <Link href="/dashboard/segov/protocolo" className="text-sm text-blue-700 hover:underline px-2">Protocolo</Link>
           <Link href="/dashboard/segov/normas" className="text-sm text-blue-700 hover:underline px-2">Normas</Link>
           {podeCriar && (
