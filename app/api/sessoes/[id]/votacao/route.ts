@@ -18,14 +18,16 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   const rodada = parseInt(sp.get("rodada") ?? "1", 10) || 1;
   if (!ORIGENS.includes(origem) || !refId) return NextResponse.json({ error: "Dados inválidos" }, { status: 400 });
 
-  const [votos, presencas, vereadores] = await Promise.all([
+  const [votos, presencas, vereadores, escolhido] = await Promise.all([
     prisma.votoPlenario.findMany({ where: { sessaoId: params.id, origem, refId, rodada } }),
     prisma.sessaoPresenca.findMany({ where: { sessaoId: params.id } }),
     prisma.vereador.findMany({ where: { ativo: true, poder: "legislativo" }, orderBy: { nome: "asc" }, select: { id: true, nome: true } }),
+    prisma.resultadoVotacaoItem.findUnique({ where: { sessaoId_origem_refId_rodada: { sessaoId: params.id, origem, refId, rodada } } }),
   ]);
   const status = new Map(presencas.map(p => [p.vereadorId, p.status]));
   const pl = placar(votos);
   return NextResponse.json({
+    resultadoEscolhido: escolhido ? { rotulo: escolhido.rotulo, contaComo: escolhido.contaComo } : null,
     placar: pl,
     resultado: resultadoMaioriaSimples(pl),
     presencaRegistrada: presencas.length > 0,
@@ -44,7 +46,7 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   if (!sessao) return NextResponse.json({ error: "Sessão não encontrada" }, { status: 404 });
   if (sessao.status !== "agendada") return NextResponse.json({ error: "Reabra a sessão para alterar votos" }, { status: 409 });
 
-  const { origem, refId, votos, rodada: rodadaBody } = await req.json();
+  const { origem, refId, votos, rodada: rodadaBody, resultadoOpcaoId } = await req.json();
   const rodada = parseInt(rodadaBody, 10) || 1;
   if (!ORIGENS.includes(origem) || !refId || !Array.isArray(votos)
     || votos.some((v: any) => !v?.vereadorId || !(VOTOS as string[]).includes(v.voto))) {
@@ -62,6 +64,21 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
       data: votos.map((v: any) => ({ sessaoId: params.id, origem, refId, rodada, vereadorId: v.vereadorId, voto: v.voto })),
     }),
   ]);
+  // resultado com quórum, escolhido na tabela auxiliar "Resultados de votação" (só se a lista tiver itens)
+  if (resultadoOpcaoId !== undefined) {
+    const chave = { sessaoId_origem_refId_rodada: { sessaoId: params.id, origem, refId, rodada } };
+    if (!resultadoOpcaoId) {
+      await prisma.resultadoVotacaoItem.deleteMany({ where: { sessaoId: params.id, origem, refId, rodada } });
+    } else {
+      const op = await prisma.configOpcao.findFirst({ where: { id: String(resultadoOpcaoId), tipo: "aux_resultado_votacao", ativo: true } });
+      if (!op) return NextResponse.json({ error: "Resultado inválido" }, { status: 400 });
+      await prisma.resultadoVotacaoItem.upsert({
+        where: chave,
+        update: { rotulo: op.nome, contaComo: op.codigo },
+        create: { sessaoId: params.id, origem, refId, rodada, rotulo: op.nome, contaComo: op.codigo },
+      });
+    }
+  }
   const pl = placar(votos);
   return NextResponse.json({ placar: pl, resultado: resultadoMaioriaSimples(pl) });
 }

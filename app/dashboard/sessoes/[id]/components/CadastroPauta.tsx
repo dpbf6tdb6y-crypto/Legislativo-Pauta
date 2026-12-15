@@ -1,10 +1,10 @@
 "use client"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { VotacaoNominal } from "./PresencaVotacao"
 
 export type ItemCadastro = {
   id: string; origem: "segov" | "requerimento"; refId: string; secao: string; ordem: number
-  resultado: string | null; aplicado: boolean
+  resultado: string | null; aplicado: boolean; observacoes?: string | null
   tipo: string; numero: string; ano: number; texto: string; autor: string
 }
 
@@ -20,6 +20,18 @@ type Opcao = { id: string; tipo: string; numero: string; ano: number; texto: str
 
 /** Itens do cadastro de proposições (Segov) e de requerimentos dentro de uma parte da pauta. */
 export function ListaCadastro({ sessaoId, itens, aberta, onMudou }: { sessaoId: string; itens: ItemCadastro[]; aberta: boolean; onMudou: () => void }) {
+  // motivos de retirada cadastrados em Configurações; vazio = texto livre
+  const [motivos, setMotivos] = useState<string[]>([])
+  useEffect(() => {
+    fetch("/api/config-opcoes?tipo=aux_motivo_retirada").then(r => r.json())
+      .then(d => setMotivos(Array.isArray(d) ? d.map((o: { nome: string }) => o.nome) : [])).catch(() => {})
+  }, [])
+  async function motivo(id: string, texto: string) {
+    await fetch(`/api/pauta/cadastro/${id}`, {
+      method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ observacoes: texto }),
+    })
+  }
   async function resultado(id: string, valor: string) {
     await fetch(`/api/pauta/cadastro/${id}`, {
       method: "PUT", headers: { "Content-Type": "application/json" },
@@ -40,6 +52,13 @@ export function ListaCadastro({ sessaoId, itens, aberta, onMudou }: { sessaoId: 
             <p className="text-sm font-semibold text-gray-800">{i.tipo} {i.numero}/{i.ano}</p>
             <p className="text-xs text-gray-600">{i.texto}</p>
             {i.autor && <p className="text-xs text-gray-400">{i.autor}</p>}
+            {i.resultado === "retirado" && (aberta ? (
+              <>
+                <input defaultValue={i.observacoes ?? ""} onBlur={e => motivo(i.id, e.target.value)} placeholder="Motivo da retirada"
+                  list={motivos.length ? "motivos-retirada" : undefined} className="mt-1 border border-gray-300 rounded px-2 py-0.5 text-xs w-full max-w-sm" />
+                {motivos.length > 0 && <datalist id="motivos-retirada">{motivos.map(m => <option key={m} value={m} />)}</datalist>}
+              </>
+            ) : i.observacoes ? <p className="text-xs text-gray-500">Motivo: {i.observacoes}</p> : null)}
             <VotacaoNominal sessaoId={sessaoId} origem={i.origem} refId={i.refId} aberta={aberta} onResultado={r => resultado(i.id, r)} />
           </div>
           {aberta ? (

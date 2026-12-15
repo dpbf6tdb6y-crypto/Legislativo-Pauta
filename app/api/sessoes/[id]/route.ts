@@ -41,7 +41,7 @@ export async function GET(_: Request, { params }: { params: { id: string } }) {
     const base = s ?? r;
     return {
       id: c.id, origem: c.origem, refId: c.refId, secao: c.secao, ordem: c.ordem,
-      resultado: c.resultado, aplicado: !!c.aplicadoEm,
+      resultado: c.resultado, aplicado: !!c.aplicadoEm, observacoes: c.observacoes,
       tipo: base?.tipo ?? "", numero: base?.numero ?? "", ano: base?.ano ?? 0,
       texto: s?.ementa ?? r?.descricao ?? "(cadastro removido)",
       autor: base?.vereador?.nome ?? base?.autorNome ?? "",

@@ -40,6 +40,12 @@ function proximaComissao(prop: Proposicao): string | null {
 export default function SessaoDetalhePage() {
   const { id } = useParams<{ id: string }>()
   const [sessao, setSessao] = useState<Sessao | null>(null)
+  // itens do expediente cadastrados em Configurações > Tabelas auxiliares; vazio = os dois itens de sempre
+  const [expediente, setExpediente] = useState<string[]>([])
+  useEffect(() => {
+    fetch("/api/config-opcoes?tipo=aux_tipo_expediente").then(r => r.json())
+      .then(d => setExpediente(Array.isArray(d) ? d.map((o: { nome: string }) => o.nome) : [])).catch(() => {})
+  }, [])
 
   const carregar = useCallback(async () => {
     const res = await fetch(`/api/sessoes/${id}`)
@@ -189,8 +195,12 @@ export default function SessaoDetalhePage() {
           <div className="px-5 py-2.5" style={{ background: "#fef9f0" }}>
             <p className="text-xs font-bold text-amber-800 uppercase tracking-wider">I — Primeira Parte</p>
           </div>
-          <ItemFixo label="a) Leitura, discussão e votação da ata da reunião anterior" />
-          <ItemFixo label="b) Leitura de correspondências" />
+          {expediente.length > 0
+            ? expediente.map(nome => <ItemFixo key={nome} label={`• ${nome}`} />)
+            : <>
+                <ItemFixo label="a) Leitura, discussão e votação da ata da reunião anterior" />
+                <ItemFixo label="b) Leitura de correspondências" />
+              </>}
 
           <SecaoHeader label="c) Apresentação de proposições" />
           {sec("apresentacao").length === 0
