@@ -370,6 +370,7 @@ model Segov {
   relatorias SegovRelatoria[]
   anexos     SegovAnexo[]
   audiencias AudienciaPublica[]
+  protocolos Protocolo[]
   anexadas   SegovAnexada[]  @relation("SegovPrincipal")
   anexadaEm  SegovAnexada[]  @relation("SegovAnexadaA")
   acompanhamentos SegovAcompanhamento[]
@@ -1612,5 +1613,22 @@ model AudienciaPublica {
 
   @@index([data])
   @@index([comissaoId])
+  @@index([segovId])
+}
+
+/// Protocolo numerado: número sequencial por ano. Guarda só o assunto (sem dados pessoais).
+model Protocolo {
+  id        String   @id @default(cuid())
+  numero    Int
+  ano       Int
+  data      DateTime @default(now())
+  tipo      String?  // nome de aux_tipo_documento, copiado
+  assunto   String
+  segovId   String?
+  criadoPor String?
+
+  segov Segov? @relation(fields: [segovId], references: [id], onDelete: SetNull)
+
+  @@unique([numero, ano])
   @@index([segovId])
 }
