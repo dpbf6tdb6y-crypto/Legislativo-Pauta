@@ -2,7 +2,7 @@
 import type { DbPrefeitura } from '@/lib/financas/db';
 import type { ContratoC, EmpenhoC } from '@/lib/financas/conectores/tipos';
 import { contratosSemelhantes } from './semelhanca';
-import { carregarContratos } from './dados';
+import { anoInicial, carregarContratos } from './dados';
 import { CAMPOS_CONTRATO, diferencas, mudancasEmpenho, registrarMudancas, type Mudanca } from './historico';
 
 /** Compara a lista do portal com a gravada. Chamar ANTES de gravar; devolve uma função que registra depois da gravação. */
@@ -49,7 +49,7 @@ export async function historicoEmpenho(db: DbPrefeitura, coletaId: number, antes
 
 /** Recalcula os pares parecidos. O que uma pessoa já revisou continua com a revisão. */
 export async function atualizarSemelhancas(db: DbPrefeitura, prefeituraId: string, hoje = new Date()) {
-  const cs = (await carregarContratos(db, hoje)).filter((c) => !c.sumiuEm);
+  const cs = (await carregarContratos(db, hoje, { desde: await anoInicial(db) })).filter((c) => !c.sumiuEm);
   const pares = contratosSemelhantes(cs);
   const antes = new Map((await db.semelhancaContrato.findMany()).map((s) => [`${s.contratoAId}|${s.contratoBId}`, s]));
   const criar: Parameters<typeof db.semelhancaContrato.createMany>[0]['data'] = [];

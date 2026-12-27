@@ -6,7 +6,8 @@ import { brl, pctBp } from '@/lib/financas/dinheiro';
 import { carregarExecucao, carregarReceita, carregarRREO } from '@/lib/financas/painel/carregar';
 import { REGRAS_CONTRATOS } from '@/lib/financas/contratos/regras';
 import { registrarMudancas, type Mudanca } from '@/lib/financas/contratos/historico';
-import { dataDosDados } from '@/lib/financas/contratos/dados';
+import { REGRAS_FAVORECIMENTO } from '@/lib/financas/contratos/regrasFavorecimento';
+import { anoInicial, dataDosDados, emLotes, filtroPeriodo, valorAtualizado } from '@/lib/financas/contratos/dados';
 import { coberturaCreditos, pagoContraReceita, prazoRREO, dividaLRF, equilibrioLOA, resumoRREO, tempoDecorridoBp } from '@/lib/financas/painel/fiscal';
 
 /** Um dado que sustenta o apontamento, com a fonte de onde veio. */
@@ -57,7 +58,13 @@ export const REGRAS: DefRegra[] = [
     parametrosPadrao: {},
     async avaliar(db) {
       const out: Achado[] = [];
-      const emps = await db.empenho.findMany({ include: { liquidacoes: true, pagamentos: true } });
+      // exercício corrente e restos a pagar, como sempre foi. Os empenhos antigos da inteligência de contratos têm regras próprias
+      const origens = (await db.restoPagar.findMany({ distinct: ['empenhoIdOrigem'], select: { empenhoIdOrigem: true } })).map((r) => r.empenhoIdOrigem);
+      const ultimo = (await db.empenho.aggregate({ _max: { ano: true } }))._max.ano ?? 0;
+      const emps = [
+        ...(await db.empenho.findMany({ where: { ano: ultimo }, include: { liquidacoes: true, pagamentos: true } })),
+        ...(await emLotes(origens, (ids) => db.empenho.findMany({ where: { idOrigem: { in: ids }, ano: { lt: ultimo } }, include: { liquidacoes: true, pagamentos: true } }))),
+      ];
       for (const e of emps) {
         const liq = e.liquidacoes.reduce((s, x) => s + x.valor, BigInt(0));
         const pag = e.pagamentos.reduce((s, x) => s + x.valor, BigInt(0));
@@ -83,18 +90,16 @@ export const REGRAS: DefRegra[] = [
     parametrosPadrao: { toleranciaDias: 0 },
     async avaliar(db, p) {
       const out: Achado[] = [];
-      const ligs = await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } });
-      for (const l of ligs) {
-        const c = await db.contrato.findFirst({ where: { id: l.contratoId } });
-        if (!c?.fim) continue;
-        const limite = new Date(c.fim.getTime() + Number(p.toleranciaDias ?? 0) * 86400000);
-        const pags = await db.pagamento.findMany({ where: { empenhoId: l.empenhoId, data: { gt: limite } } });
-        for (const pg of pags)
-          out.push({
-            chaveUnica: `C2a:${pg.idOrigem}`, entidade: 'contrato', entidadeId: String(c.id),
-            resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}) terminou em ${fmtData(c.fim)}; pagamento ${pg.numero} em ${fmtData(pg.data)} de ${brl(pg.valor)}`,
-            valorEncontrado: brl(pg.valor),
-          });
+      const cs = new Map((await db.contrato.findMany({ where: { fim: { not: null }, ...filtroPeriodo(await anoInicial(db)) } })).map((c) => [c.id, c]));
+      const de = new Map((await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } })).filter((l) => cs.has(l.contratoId)).map((l) => [l.empenhoId, cs.get(l.contratoId)!]));
+      for (const pg of await emLotes([...de.keys()], (ids) => db.pagamento.findMany({ where: { empenhoId: { in: ids } } }))) {
+        const c = de.get(pg.empenhoId)!;
+        if (pg.data.getTime() <= c.fim!.getTime() + Number(p.toleranciaDias ?? 0) * 86400000) continue;
+        out.push({
+          chaveUnica: `C2a:${pg.idOrigem}`, entidade: 'contrato', entidadeId: String(c.id),
+          resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}) terminou em ${fmtData(c.fim)}; pagamento ${pg.numero} em ${fmtData(pg.data)} de ${brl(pg.valor)}`,
+          valorEncontrado: brl(pg.valor),
+        });
       }
       return out;
     },
@@ -123,18 +128,15 @@ export const REGRAS: DefRegra[] = [
     parametrosPadrao: {},
     async avaliar(db) {
       const out: Achado[] = [];
-      const ligs = await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } });
-      const porContrato = new Map<number, number[]>();
-      for (const l of ligs) porContrato.set(l.contratoId, [...(porContrato.get(l.contratoId) ?? []), l.empenhoId]);
-      for (const [cid, eids] of porContrato) {
-        const c = await db.contrato.findFirst({ where: { id: cid } });
-        if (!c || c.valorAtual <= BigInt(0)) continue;
-        const es = await db.empenho.findMany({ where: { id: { in: eids } }, select: { valor: true, anulado: true } });
-        const total = es.reduce((s, e) => s + e.valor - e.anulado, BigInt(0));
-        if (total > c.valorAtual)
+      const de = new Map((await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } })).map((l) => [l.empenhoId, l.contratoId]));
+      const totais = new Map<number, bigint>();
+      for (const e of await emLotes([...de.keys()], (ids) => db.empenho.findMany({ where: { id: { in: ids } }, select: { id: true, valor: true, anulado: true } }))) totais.set(de.get(e.id)!, (totais.get(de.get(e.id)!) ?? BigInt(0)) + e.valor - e.anulado);
+      for (const c of await db.contrato.findMany({ where: { id: { in: [...totais.keys()] }, ...filtroPeriodo(await anoInicial(db)) } })) {
+        const atual = valorAtualizado(c).valor, total = totais.get(c.id)!; // o valor da lista do portal não acompanha os aditivos
+        if (atual > BigInt(0) && total > atual)
           out.push({
             chaveUnica: `C4:${c.idOrigem}`, entidade: 'contrato', entidadeId: String(c.id),
-            resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}): empenhado ${brl(total)} > valor atual ${brl(c.valorAtual)} (só empenhos coletados)`,
+            resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}): empenhado ${brl(total)} > valor atual ${brl(atual)} (só empenhos coletados)`,
             valorEncontrado: brl(total),
           });
       }
@@ -579,6 +581,7 @@ export const REGRAS: DefRegra[] = [
   },
   // ---- Inteligência de contratos e despesas públicas (lib/financas/contratos/regras.ts)
   ...REGRAS_CONTRATOS,
+  ...REGRAS_FAVORECIMENTO,
 ];
 
 export const versaoDa = (def: DefRegra) => def.versao ?? 1;

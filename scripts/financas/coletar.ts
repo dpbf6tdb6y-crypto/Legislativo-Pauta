@@ -5,10 +5,12 @@
 //   npx tsx scripts/financas/coletar.ts --so folha --folha 2026/10
 //   npx tsx scripts/financas/coletar.ts --so contratos,despesa
 //   npx tsx scripts/financas/coletar.ts --so publicas         só PNCP, sanções e documentos (com a chave ligada)
+//   npx tsx scripts/financas/coletar.ts --so anteriores --minutos 1200   exercícios de 2020 em diante de uma vez (a rotina diária faz isso em pedaços)
 //   npx tsx scripts/financas/coletar.ts --ano 2025            outro exercício
 //   npx tsx scripts/financas/coletar.ts --historico 2020-2025 anos fechados: receita, despesa, natureza, função e SICONFI
 import { executarColeta, type OpcoesColeta } from '../../lib/financas/coleta/executar';
 import { dbDa, PREFEITURA_PADRAO, prismaSistema } from '../../lib/financas/db';
+import { ANO_INICIAL } from '../../lib/financas/coleta/anteriores';
 import { carregarMesesGuardados, mesesDeFolhaPendentes } from '../../lib/financas/coleta/folhaPendente';
 
 function arg(nome: string) {
@@ -65,6 +67,9 @@ async function main() {
     restos: quer('restos'),
     retencoes: quer('retencoes'),
     fontesPublicas: quer('publicas'),
+    paginasContratos: quer('contratos') || quer('anteriores') ? (so?.includes('anteriores') ? 5000 : 400) : 0,
+    // a rotina diária dedica até 2h30 aos anos anteriores enquanto faltar algum; depois de completos, não gasta tempo nenhum
+    anteriores: quer('anteriores') && ano === hoje.getUTCFullYear() ? { desde: ANO_INICIAL, minutos: Number(arg('minutos') ?? 150) } : undefined,
     completa: inicial || domingo,
   };
   console.log(`coleta ${prefeitura}: ${JSON.stringify(op)}`);

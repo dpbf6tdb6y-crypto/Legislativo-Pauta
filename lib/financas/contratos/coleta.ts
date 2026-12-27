@@ -3,20 +3,22 @@
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { baixarCadastro, lerSancoes, type Cadastro } from '@/lib/financas/conectores/cgu';
 import { contratosPncp, documentosCompra, documentosContrato, documentosTermo, itensCompra, partesCompra, termosPncp, type ContratoPncpC, type DocumentoC } from '@/lib/financas/conectores/pncp';
+import { empresaPorCnpj } from '@/lib/financas/conectores/receita';
 import { lerPublico, type OpcoesHttp } from '@/lib/financas/conectores/publico';
 import { extrairCampos, lerPdf } from './documentos';
 import { emLotes } from './dados';
 import { docVisivel } from './texto';
+import { CNPJ_MUNICIPIO } from './fontes';
 import { diferencas, registrarMudancas, type Mudanca } from './historico';
 
-export const CNPJ_MUNICIPIO: Record<string, string> = { 'nova-lima': '22934889000117' }; // conferido na Receita (BrasilAPI) em 27/12/2026
+export { CNPJ_MUNICIPIO };
 const DIA = 86400000;
 const PRIMEIRO_DIA = new Date('2021-08-01T00:00:00Z'); // o PNCP começou em agosto de 2021
 
 export interface OpcoesFontes {
   log?: (m: string) => void; http?: OpcoesHttp; hoje?: Date; pasta?: string;
   /** Por noite: contratos com detalhes lidos e documentos baixados. O resto fica para a noite seguinte. */
-  maxDetalhes?: number; maxDocumentos?: number; so?: string[];
+  maxDetalhes?: number; maxDocumentos?: number; maxEmpresas?: number; so?: string[];
 }
 
 export function numeroContrato(numero: string, ano: number): string {
@@ -165,6 +167,25 @@ async function documentos(db: DbPrefeitura, op: OpcoesFontes) {
   return { lidos, semTexto, falhas, faltam: pend.length - lidos - semTexto };
 }
 
+/** Cadastro do CNPJ de quem tem contrato. Relê a cada 180 dias. */
+async function empresas(db: DbPrefeitura, prefeituraId: string, op: OpcoesFontes, hoje: Date) {
+  const cnpjs = [...new Set((await db.contrato.findMany({ select: { fornecedorDoc: true }, orderBy: { ano: 'desc' } })).map((c) => c.fornecedorDoc).filter((d) => /^\d{14}$/.test(d)))];
+  const lidas = new Map((await db.empresaFornecedor.findMany({ select: { cnpj: true, coletadoEm: true } })).map((e) => [e.cnpj, e.coletadoEm]));
+  const pend = cnpjs.filter((c) => !lidas.has(c) || hoje.getTime() - lidas.get(c)!.getTime() > 180 * DIA);
+  let feitas = 0, falhas = 0, seguidas = 0;
+  for (const cnpj of pend.slice(0, op.maxEmpresas ?? 200)) {
+    try {
+      const { cnpj: _, ...e } = (await empresaPorCnpj(cnpj, op.http)) ?? { cnpj, situacao: 'não encontrada na base pública' };
+      await db.empresaFornecedor.upsert({ where: { prefeituraId_cnpj: { prefeituraId, cnpj } }, create: { prefeituraId, cnpj, ...e, coletadoEm: hoje }, update: { ...e, coletadoEm: hoje } });
+      feitas++; seguidas = 0;
+    } catch (e: any) {
+      falhas++;
+      if (++seguidas >= 5) throw new Error(`5 falhas seguidas, a última: ${e?.message ?? e}`);
+    }
+  }
+  return { empresas: cnpjs.length, lidas: feitas, falhas, faltam: pend.length - feitas };
+}
+
 export async function coletarFontesPublicas(db: DbPrefeitura, prefeituraId: string, coletaId: number | null, op: OpcoesFontes = {}) {
   const hoje = op.hoje ?? new Date(), out: Record<string, object | null> = {};
   const cnpj = CNPJ_MUNICIPIO[prefeituraId];
@@ -205,5 +226,6 @@ export async function coletarFontesPublicas(db: DbPrefeitura, prefeituraId: stri
     }
     return { dadosAte: new Date(Math.min(...referencias)), resumo };
   });
+  out.empresas = await etapa(db, 'empresas', op, async () => ({ resumo: await empresas(db, prefeituraId, op, hoje) }));
   return out;
 }

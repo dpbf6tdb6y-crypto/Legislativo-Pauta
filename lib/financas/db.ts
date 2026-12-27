@@ -15,7 +15,7 @@ const MODELOS_FINANCEIROS = new Set([
   'ParametroCompliance', 'PrazoTribunal', 'ComprovacaoCaixa', 'ProblemaCompliance', 'ProblemaEvento',
   'ResponsavelSecretaria', 'PontoAuditoria', 'EventoAuditoria', 'ReuniaoSecretaria',
   'DocumentoAssinatura', 'EventoDocumento', 'AnexoDocumento', 'RelatorioAuditoria',
-  'RegraDecisao', 'ContratoPncp', 'TermoContrato', 'ItemContratacao', 'DocumentoPublico', 'AlteracaoRegistro', 'VinculoDecisao', 'SemelhancaContrato', 'SancaoFornecedor', 'FonteColeta',
+  'RegraDecisao', 'ContratoPncp', 'TermoContrato', 'ItemContratacao', 'DocumentoPublico', 'AlteracaoRegistro', 'VinculoDecisao', 'SemelhancaContrato', 'SancaoFornecedor', 'FonteColeta', 'ItemContrato', 'DotacaoContrato', 'EmpresaFornecedor',
   'Projeto', 'ProjetoSecretaria', 'EtapaProjeto', 'EventoProjeto', 'VinculoProjeto', 'RiscoProjeto', 'IndicadorProjeto', 'LeituraIndicador',
 ]);
 // histórico que não se apaga nem se reescreve: só entra registro novo

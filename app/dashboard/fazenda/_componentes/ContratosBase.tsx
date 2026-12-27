@@ -8,6 +8,7 @@ import type { Permissao } from '@/lib/financas/perfis';
 import { pode } from '@/lib/financas/perfis';
 import type { situacaoDados } from '@/lib/financas/contratos/consultas';
 import type { Evidencia } from '@/lib/financas/regras/motor';
+import { FORMA } from '@/lib/compliance/faixas';
 
 export const BASE = '/dashboard/fazenda/contratos';
 const ABAS = [['', 'Contratos'], ['visao-geral', 'Visão geral'], ['semelhantes', 'Semelhantes'], ['auditoria', 'Auditoria preventiva'], ['fornecedores', 'Fornecedores'], ['qualidade', 'Qualidade dos dados'], ['historico', 'Histórico']] as const;
@@ -35,7 +36,7 @@ export const momento = (x: Date | null | undefined) => (x ? x.toLocaleString('pt
 
 export function PeDados({ d, extra = [] }: { d: Awaited<ReturnType<typeof situacaoDados>>; extra?: string[] }) {
   return (
-    <section className={`cartao text-xs ${d.atrasada ? 'border-amber-400' : ''}`} aria-label="Situação dos dados">
+    <section className={`cartao text-xs ${d.atrasada ? 'border-orange-400' : ''}`} aria-label="Situação dos dados">
       <dl className="grid gap-x-6 gap-y-1 sm:grid-cols-3">
         <div><dt className="text-slate-500">Última atualização da fonte</dt><dd>{d.portal || 'o portal não informou'}</dd></div>
         <div><dt className="text-slate-500">Última coleta realizada</dt><dd>contratos: {momento(d.coleta)} · empenhos: {momento(d.empenhos)}</dd></div>
@@ -47,16 +48,21 @@ export function PeDados({ d, extra = [] }: { d: Awaited<ReturnType<typeof situac
   );
 }
 
-export const TOM = { grave: 'bg-red-100 text-red-900', atencao: 'bg-amber-100 text-amber-900', bom: 'bg-emerald-100 text-emerald-900', neutro: 'bg-slate-100 text-slate-700' };
-export const Selo = ({ tom, children }: { tom: keyof typeof TOM; children: ReactNode }) => <span className={`selo ${TOM[tom]}`}>{children}</span>;
+/** Semáforo: vermelho, laranja e verde, sempre com a forma e o texto junto da cor (quem não distingue cores também lê). */
+export const TOM = { grave: 'bg-red-100 text-red-900', atencao: 'bg-orange-100 text-orange-900', bom: 'bg-emerald-100 text-emerald-900', neutro: 'bg-slate-100 text-slate-700' };
+export const Selo = ({ tom, children }: { tom: keyof typeof TOM; children: ReactNode }) => <span className={`selo ${TOM[tom]}`}>{tom !== 'neutro' && <span aria-hidden="true">{FORMA[tom === 'bom' ? 'folgado' : tom]} </span>}{children}</span>;
+export const LegendaSemaforo = () => (
+  <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600"><Selo tom="grave">Grave</Selo> conferir primeiro <Selo tom="atencao">Atenção</Selo> conferir <Selo tom="bom">Sem alerta</Selo> nenhuma regra aprovada apontou algo, o que não garante regularidade</p>
+);
 export const SeloQualidade = ({ q }: { q: { nivel: string; motivos: string[] } }) => (
   <span title={q.motivos.join('; ') || 'nada a observar'}><Selo tom={q.nivel === 'DADOS SUFICIENTES' ? 'bom' : q.nivel === 'DADOS PARCIAIS' ? 'atencao' : 'grave'}>{q.nivel}</Selo></span>
 );
 export const SeloVinculo = ({ s }: { s: string }) => <Selo tom={s === 'confirmada' ? 'bom' : s.startsWith('VINC') ? 'atencao' : 'neutro'}>{s === 'confirmada' ? 'vínculo confirmado' : s}</Selo>;
 
-export function Numero({ rotulo, valor, nota, href, title }: { rotulo: string; valor: ReactNode; nota?: ReactNode; href?: string; title?: string }) {
+const BORDA = { grave: '!border-l-4 !border-l-red-600', atencao: '!border-l-4 !border-l-orange-500', bom: '!border-l-4 !border-l-emerald-600', neutro: '' };
+export function Numero({ rotulo, valor, nota, href, title, tom = 'neutro' }: { rotulo: string; valor: ReactNode; nota?: ReactNode; href?: string; title?: string; tom?: keyof typeof TOM }) {
   const c = <><div className="text-xs text-slate-500">{rotulo}</div><div className="text-xl font-bold tabular-nums">{valor}</div>{nota && <div className="text-xs text-slate-500">{nota}</div>}</>;
-  return href ? <Link href={href} title={title} className="cartao block min-w-0 !px-3 !py-2 hover:border-emerald-500">{c}</Link> : <div title={title} className="cartao min-w-0 !px-3 !py-2">{c}</div>;
+  return href ? <Link href={href} title={title} className={`cartao block min-w-0 !px-3 !py-2 hover:border-emerald-500 ${BORDA[tom]}`}>{c}</Link> : <div title={title} className={`cartao min-w-0 !px-3 !py-2 ${BORDA[tom]}`}>{c}</div>;
 }
 
 export function Evidencias({ json, limitacoes }: { json: string; limitacoes: string }) {

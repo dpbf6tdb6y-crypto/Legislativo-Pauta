@@ -4,6 +4,7 @@ import { carregarVisao, porFornecedor, situacaoDados } from '@/lib/financas/cont
 import { fonteLida } from '@/lib/financas/contratos/dados';
 import { alcancaMunicipio, sancaoVigente } from '@/lib/financas/contratos/fontes';
 import { docVisivel, normalizar } from '@/lib/financas/contratos/texto';
+import type { SocioC } from '@/lib/financas/conectores/receita';
 import { pode } from '@/lib/financas/perfis';
 import { AbasContratos, BASE, dia, exigirInteligencia, momento, Numero, Paginas, PeDados, Selo } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
 
@@ -15,6 +16,7 @@ export default async function Fornecedores({ searchParams: f }: { searchParams: 
   const hoje = new Date(), pg = Math.max(1, Number(f.pg) || 1);
   const [ls, dados, sancoes, lidas] = await Promise.all([carregarVisao(db, hoje), situacaoDados(db, hoje), db.sancaoFornecedor.findMany(), fonteLida(db, 'sancoes')]);
   const todos = porFornecedor(ls), sel = f.doc ? todos.find((x) => x.doc === f.doc) : f.contrato ? todos.find((x) => x.contratos.some((c) => c.id === Number(f.contrato))) : null, q = normalizar(f.q ?? ''), qd = (f.q ?? '').replace(/\D/g, '');
+  const empresa = sel?.doc ? await db.empresaFornecedor.findFirst({ where: { cnpj: sel.doc } }) : null, socios = empresa ? (JSON.parse(empresa.socios) as SocioC[]) : [];
   const lista = todos.filter((x) => !q || normalizar(x.nome).includes(q) || (qd.length >= 4 && x.doc.includes(qd)));
   const vigentes = (doc: string) => sancoes.filter((x) => doc && x.documento === doc && !x.sumiuEm && sancaoVigente(x, hoje)).length;
   return (
@@ -29,6 +31,9 @@ export default async function Fornecedores({ searchParams: f }: { searchParams: 
             <Numero rotulo="Empenhado (confirmado)" valor={brlCurto(sel.empenhado)} title={brl(sel.empenhado)} /><Numero rotulo="Liquidado / pago" valor={brlCurto(sel.pago)} nota={`liquidado ${brl(sel.liquidado)}`} />
           </div>
           <p className="text-sm">Secretarias atendidas: {sel.secretarias.join('; ') || 'não identificadas'}. Termos publicados no PNCP: {sel.termos}.{pode(s.perfil, 'apontamentos') && <> Alertas em aberto: <Link className="text-emerald-700 hover:underline" href={`${BASE}/auditoria?fornecedor=${encodeURIComponent(sel.nome)}`}>{sel.alertas}</Link>.</>}</p>
+          <section className="cartao text-sm"><h2 className="font-semibold">Cadastro do CNPJ (dados abertos da Receita Federal)</h2>
+            {empresa?.nome ? <><p>Aberta em {dia(empresa.abertura)}. Situação: {empresa.situacao.toLowerCase() || 'não informada'}. Atividade principal: {empresa.atividade || 'não informada'}. Capital social: {empresa.capital === null ? 'não informado' : brl(empresa.capital)}.</p>{socios.length > 0 && <p>Sócios e administradores: {socios.map((x) => x.nome).join('; ')}.</p>}<p className="text-xs text-slate-500">Lido em {momento(empresa.coletadoEm)}. Mostra a situação de hoje, não a da data de cada contrato.</p></> : <p>Ainda não lido, ou não encontrado na base.</p>}
+          </section>
           <section className="cartao"><h2 className="font-semibold">Cadastros federais de sanções (CEIS e CNEP)</h2>
             {!lidas ? <p className="text-sm">Ainda não consultados. Não dá para dizer se há registro.</p> : (() => { const l = sancoes.filter((x) => x.documento === sel.doc); return l.length ? (
               <table className="tabela !text-xs"><thead><tr><th>Cadastro</th><th>Sanção</th><th>Vigência</th><th>Órgão</th><th>Abrangência</th><th>Fundamento</th></tr></thead><tbody>{l.map((x) => <tr key={x.id}><td>{x.cadastro}</td><td>{x.categoria}</td><td>{dia(x.inicio)} a {dia(x.fim)}<div>{x.sumiuEm ? 'saiu do cadastro' : sancaoVigente(x, hoje) ? <Selo tom="atencao">em vigor</Selo> : 'encerrada'}</div></td><td>{x.orgao} {x.uf}</td><td>{x.abrangencia || 'não informada'}<div className="text-slate-500">{ALCANCE[alcancaMunicipio(x)]}</div></td><td>{x.fundamento}</td></tr>)}</tbody></table>

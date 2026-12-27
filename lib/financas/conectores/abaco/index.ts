@@ -2,8 +2,8 @@
 // SOMENTE LEITURA: abre telas públicas, aplica filtros e aciona exportações.
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { centavos } from '@/lib/financas/dinheiro';
-import type { ComBruto, Conector, ContratoC, DespesaFuncaoMesC, DespesaNaturezaMesC, DespesaOrgaoMesC, EmpenhoC, FolhaLinhaC, FolhaMesC, ReceitaContaMesC, RestoPagarC, RetencaoC } from '../tipos';
-import { conferirEmpenho, lerContratosXml, lerDespesaFuncaoXml, lerDespesaNaturezaXml, lerDespesaOrgaoXml, lerEmpenhoHtml, lerReceitaXml, lerRestosAPagarXml, lerRetencoesHtml } from './leitores';
+import type { ComBruto, Conector, ContratoC, DetalheContratoC, DespesaFuncaoMesC, DespesaNaturezaMesC, DespesaOrgaoMesC, EmpenhoC, FolhaLinhaC, FolhaMesC, ReceitaContaMesC, RestoPagarC, RetencaoC } from '../tipos';
+import { conferirEmpenho, lerContratosXml, lerDespesaFuncaoXml, lerDespesaNaturezaXml, lerDespesaOrgaoXml, lerDetalheContratoHtml, lerEmpenhoHtml, lerReceitaXml, lerRestosAPagarXml, lerRetencoesHtml } from './leitores';
 
 const AGENTE = 'segov-gestao/1.0 (leitura de dados publicos)';
 
@@ -261,6 +261,25 @@ export class ConectorAbaco implements Conector {
           e.inconsistencia = conferirEmpenho(e);
         }
         return e;
+      } catch (err) {
+        ultimoErro = err;
+        await espera(2000 * (tentativa + 1));
+      }
+    }
+    throw ultimoErro;
+  }
+
+  enderecoContrato(idOrigem: number) {
+    return `${this.cfg.base}/wpinfocontrato?${idOrigem}`;
+  }
+
+  async detalheContrato(idOrigem: number): Promise<DetalheContratoC | null> {
+    let ultimoErro: unknown;
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      try {
+        const r = await fetch(this.enderecoContrato(idOrigem), { headers: { 'User-Agent': AGENTE }, signal: AbortSignal.timeout(60_000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return lerDetalheContratoHtml(await r.text(), idOrigem);
       } catch (err) {
         ultimoErro = err;
         await espera(2000 * (tentativa + 1));

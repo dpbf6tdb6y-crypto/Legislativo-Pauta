@@ -52,9 +52,9 @@ export default async function Semelhantes({ searchParams }: { searchParams: { cl
             <ul className="list-disc pl-5 text-xs my-2">{(JSON.parse(p.sinais) as string[]).map((x) => <li key={x}>{x}</li>)}</ul>
             <div className="overflow-x-auto"><table className="tabela !text-xs table-fixed min-w-[640px]">
               <thead><tr><th className="w-36">Dado</th>{[a, b].map((c) => <th key={c.id}><Link className="text-emerald-700 hover:underline" href={`${BASE}/${c.id}`}>Contrato {c.numero}/{c.ano}</Link></th>)}</tr></thead>
-              <tbody>{LINHAS.map(([r, f]) => { const x = f(a), y = f(b); return <tr key={r}><td className="text-slate-500">{r}</td>{[x, y].map((v, i) => <td key={i} className={`whitespace-pre-line break-words ${x === y && !/^não|^nenhuma/.test(x) ? 'bg-amber-50' : ''}`}>{v}</td>)}</tr>; })}</tbody>
+              <tbody>{LINHAS.map(([r, f]) => { const x = f(a), y = f(b); return <tr key={r}><td className="text-slate-500">{r}</td>{[x, y].map((v, i) => <td key={i} className={`whitespace-pre-line break-words ${x === y && !/^não|^nenhuma/.test(x) ? 'bg-sky-50' : ''}`}>{v}</td>)}</tr>; })}</tbody>
             </table></div>
-            <p className="text-xs text-slate-500 mt-1">Fundo amarelo: dado igual nos dois contratos.</p>
+            <p className="text-xs text-slate-500 mt-1">Fundo azul: dado igual nos dois contratos.</p>
             {p.revisaoPor && <p className="text-xs mt-1">Revisado por {p.revisaoPor} em {p.revisaoEm?.toLocaleDateString('pt-BR')}: {p.revisaoTexto}</p>}
             {podeRevisar && (
               <form action={revisarSemelhanca} className="flex flex-wrap items-end gap-2 mt-2">

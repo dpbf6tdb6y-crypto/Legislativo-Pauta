@@ -1,6 +1,6 @@
-// Leitura educada das fontes públicas novas (PNCP e CGU): só hosts conhecidos, uma requisição por vez,
+// Leitura educada das fontes públicas novas (PNCP, CGU e cadastro do CNPJ): só hosts conhecidos, uma requisição por vez,
 // com pausa entre elas, limite de tempo e poucas tentativas. Nunca usa senha nem contorna bloqueio.
-export const HOSTS_PUBLICOS = new Set(['pncp.gov.br', 'portaldatransparencia.gov.br', 'dadosabertos-download.cgu.gov.br']);
+export const HOSTS_PUBLICOS = new Set(['pncp.gov.br', 'portaldatransparencia.gov.br', 'dadosabertos-download.cgu.gov.br', 'brasilapi.com.br']);
 
 export class FonteIndisponivel extends Error {}
 

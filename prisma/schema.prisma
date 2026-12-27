@@ -954,6 +954,10 @@ model Contrato {
   possuiDocumento   Boolean? // o portal informa que há documento anexado (null = fonte não informa)
   vistoEm           DateTime? // última coleta em que o contrato estava na lista do portal
   sumiuEm           DateTime? // saiu da lista do portal (o registro não é apagado)
+  // página do contrato no portal: a soma dos itens traz os acréscimos que o "valor atual" da lista não mostra
+  valorItensInicial BigInt?
+  valorItens        BigInt?
+  detalheLidoEm     DateTime?
 
   @@unique([prefeituraId, idOrigem])
   @@index([prefeituraId, fornecedorDoc])
@@ -1880,4 +1884,56 @@ model Protocolo {
 
   @@unique([numero, ano])
   @@index([segovId])
+}
+
+/// Itens do contrato na página do portal, com o que foi acrescido ou suprimido.
+model ItemContrato {
+  id               Int     @id @default(autoincrement())
+  prefeituraId     String
+  contratoId       Int
+  idOrigem         Int
+  descricao        String
+  grupo            String  @default("")
+  qtdAnterior      String // decimal em texto, como publicado
+  qtdAtual         String
+  unitarioAnterior String
+  unitarioAtual    String
+  totalAnterior    BigInt
+  totalAtual       BigInt
+
+  @@unique([prefeituraId, contratoId, idOrigem])
+  @@map("fin_item_contrato")
+}
+
+/// Despesas lançadas na página do contrato no portal. Data, valor e texto repetem os do empenho: é a prova oficial do vínculo.
+model DotacaoContrato {
+  id           Int      @id @default(autoincrement())
+  prefeituraId String
+  contratoId   Int
+  idOrigem     Int
+  data         DateTime
+  valor        BigInt
+  descricao    String
+  orgao        String   @default("")
+  unidade      String   @default("")
+  elemento     String   @default("")
+
+  @@unique([prefeituraId, contratoId, idOrigem])
+  @@map("fin_dotacao_contrato")
+}
+
+/// Cadastro público do CNPJ dos fornecedores (dados abertos da Receita Federal).
+model EmpresaFornecedor {
+  prefeituraId String
+  cnpj         String
+  nome         String    @default("")
+  abertura     DateTime?
+  situacao     String    @default("")
+  atividade    String    @default("")
+  capital      BigInt?
+  socios       String    @default("[]") // JSON: [{ nome, documento (mascarado na fonte), entrada }]
+  coletadoEm   DateTime  @default(now())
+
+  @@id([prefeituraId, cnpj])
+  @@map("fin_empresa_fornecedor")
 }

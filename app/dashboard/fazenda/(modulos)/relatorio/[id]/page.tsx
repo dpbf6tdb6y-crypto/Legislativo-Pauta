@@ -6,7 +6,7 @@ import Imprimir from './Imprimir';
 import { ROTULO_FASE, type Fase } from '@/lib/problemas/modelo';
 
 const NOME: Record<Situacao, string> = { critico: 'Crítico', atencao: 'Atenção', ordem: 'Em ordem', sem_dado: 'Sem avaliação' };
-const COR: Record<Situacao, string> = { critico: 'bg-red-100 text-red-900', atencao: 'bg-amber-100 text-amber-900', ordem: 'bg-emerald-100 text-emerald-900', sem_dado: 'bg-slate-200 text-slate-700' };
+const COR: Record<Situacao, string> = { critico: 'bg-red-100 text-red-900', atencao: 'bg-orange-100 text-orange-900', ordem: 'bg-emerald-100 text-emerald-900', sem_dado: 'bg-slate-200 text-slate-700' };
 const dh = (iso: string | null) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : 'nunca coletado');
 
 export default async function RelatorioVer({ params }: { params: { id: string } }) {
@@ -46,7 +46,7 @@ export default async function RelatorioVer({ params }: { params: { id: string } 
           <h2 className="font-semibold">1. Resumo</h2>
           <p className="text-sm">
             Foram avaliados <b>{c.itens.length} pontos de controle</b>: <b className="text-red-700">{n('critico').length} crítico(s)</b>,{' '}
-            <b className="text-amber-700">{n('atencao').length} de atenção</b>, <b className="text-emerald-700">{n('ordem').length} em ordem</b> e{' '}
+            <b className="text-orange-700">{n('atencao').length} de atenção</b>, <b className="text-emerald-700">{n('ordem').length} em ordem</b> e{' '}
             {n('sem_dado').length} sem avaliação. Apontamentos: {c.apontamentos.paraAnalise} para análise, {c.apontamentos.procedentes} procedentes,{' '}
             {c.apontamentos.improcedentes} improcedentes. Cobranças às secretarias: {c.secretarias.abertos} em aberto ({c.secretarias.atrasados} atrasadas),{' '}
             {c.secretarias.respondidos} respondidas aguardando validação, {c.secretarias.resolvidos} resolvidas.

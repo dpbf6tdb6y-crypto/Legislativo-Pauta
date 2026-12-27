@@ -2,9 +2,9 @@ import Link from 'next/link';
 import { brl, brlCurto, pct } from '@/lib/financas/dinheiro';
 import { REGRAS } from '@/lib/financas/regras/motor';
 import { pode } from '@/lib/financas/perfis';
-import { apontamentosLigados, carregarVisao, emAberto, filtrarVisao, situacaoDados, totaisVisao, type FiltroContratos } from '@/lib/financas/contratos/consultas';
+import { apontamentosLigados, carregarVisao, emAberto, filtrarVisao, REGRAS_FINANCEIRAS, situacaoDados, totaisVisao, type FiltroContratos } from '@/lib/financas/contratos/consultas';
 import { ultimaComparacao } from '@/lib/financas/contratos/dados';
-import { AbasContratos, BASE, dia, exigirInteligencia, montarHref, Numero, Paginas, PeDados, Selo, SeloQualidade, SeloVinculo } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
+import { AbasContratos, BASE, dia, exigirInteligencia, LegendaSemaforo, montarHref, Numero, Paginas, PeDados, Selo, SeloQualidade, SeloVinculo } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
 import FormFiltros from '@/app/dashboard/fazenda/_componentes/FormFiltros';
 
 const TAM = 50;
@@ -14,13 +14,13 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
   const { pg: pgTxt, ...f } = searchParams;
   const { s, db } = await exigirInteligencia('Contratos: visão geral', JSON.stringify(f));
   const hoje = new Date(), pg = Math.max(1, Number(pgTxt) || 1), veAps = pode(s.perfil, 'apontamentos');
-  const [linhas, dados, aps, pares] = await Promise.all([carregarVisao(db, hoje), situacaoDados(db, hoje), apontamentosLigados(db, hoje), db.semelhancaContrato.count({ where: { classificacao: 'sobreposicao', revisao: '', ultimaVezEm: await ultimaComparacao(db) } })]);
+  const [linhas, dados, avaliado, aps, pares] = await Promise.all([carregarVisao(db, hoje), situacaoDados(db, hoje), db.regra.count({ where: { codigo: { startsWith: 'IC' }, estado: 'aprovada' } }), apontamentosLigados(db, hoje), db.semelhancaContrato.count({ where: { classificacao: 'sobreposicao', revisao: '', ultimaVezEm: await ultimaComparacao(db) } })]);
   const ls = filtrarVisao(linhas, f, hoje), t = totaisVisao(ls, hoje);
   const op = (g: (l: (typeof linhas)[number]) => string | null) => [...new Set(linhas.map(g).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
   const abertos = aps.filter(emAberto), secDe = new Map(linhas.map((l) => [l.c.id, l.c.secretaria]));
   const porSec = new Map<string, number>();
   for (const a of abertos) { const k = (a.contratoId && secDe.get(a.contratoId)) || 'Secretaria não identificada'; porSec.set(k, (porSec.get(k) ?? 0) + 1); }
-  const financeiros = abertos.filter((a) => ['IC01', 'IC02', 'IC03', 'IC12', 'IC16', 'O3', 'C4'].includes(a.regraCodigo)).length;
+  const financeiros = abertos.filter((a) => REGRAS_FINANCEIRAS.includes(a.regraCodigo)).length;
   const atrasadas = dados.fontes.filter((x) => x.diaria && (!x.baixadoEm || hoje.getTime() - x.baixadoEm.getTime() > 2 * 86400000)).length + dados.novas.filter((n) => n.falhasSeguidas > 0).length;
   const href = (m: Partial<FiltroContratos>) => montarHref(f as Record<string, string>, m as Record<string, string>);
   const regras = REGRAS.filter((r) => aps.some((a) => a.regraCodigo === r.codigo));
@@ -59,7 +59,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
         <Numero rotulo="Com alertas" valor={t.comAlertas} href={href({ aviso: 'alertas' })} />
         <Numero rotulo="Com dados incompletos" valor={t.incompletos} href={href({ aviso: 'incompletos' })} />
         <Numero rotulo="Valor contratado" valor={brlCurto(t.contratado)} title={brl(t.contratado)} nota="soma dos valores iniciais" />
-        <Numero rotulo="Valor atualizado" valor={brlCurto(t.atualizado)} title={brl(t.atualizado)} nota="como está no portal" />
+        <Numero rotulo="Valor atualizado" valor={brlCurto(t.atualizado)} title={brl(t.atualizado)} nota="soma dos itens na página do contrato" />
         <Numero rotulo="Empenhado" valor={brlCurto(t.empenhado)} title={brl(t.empenhado)} nota={`${t.vinculoConfirmado} contrato(s) com vínculo confirmado`} />
         <Numero rotulo="Liquidado" valor={brlCurto(t.liquidado)} title={brl(t.liquidado)} nota={`${pct(t.liquidado, t.empenhado)} do empenhado`} />
         <Numero rotulo="Pago" valor={brlCurto(t.pago)} title={brl(t.pago)} nota="com os descontos lidos" />
@@ -70,9 +70,9 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
         <section className="cartao">
           <h2 className="font-semibold mb-2">Painel do controle preventivo <span className="font-normal text-xs text-slate-500">(todos os contratos, sem os filtros acima)</span></h2>
           <div className="grid gap-2 grid-cols-2 md:grid-cols-4 xl:grid-cols-7">
-            <Numero rotulo="Alertas graves" valor={abertos.filter((a) => a.gravidade === 'grave').length} href={`${BASE}/auditoria?gravidade=grave`} />
-            <Numero rotulo="Alertas de atenção" valor={abertos.filter((a) => a.gravidade !== 'grave').length} href={`${BASE}/auditoria?gravidade=atencao`} />
-            <Numero rotulo="Resolvidos" valor={aps.filter((a) => a.fase === 'resolvido').length} href={`${BASE}/auditoria?fase=resolvido`} />
+            <Numero tom="grave" rotulo="Alertas graves" valor={abertos.filter((a) => a.gravidade === 'grave').length} href={`${BASE}/auditoria?gravidade=grave`} />
+            <Numero tom="atencao" rotulo="Alertas de atenção" valor={abertos.filter((a) => a.gravidade !== 'grave').length} href={`${BASE}/auditoria?gravidade=atencao`} />
+            <Numero tom="bom" rotulo="Resolvidos" valor={aps.filter((a) => a.fase === 'resolvido').length} href={`${BASE}/auditoria?fase=resolvido`} />
             <Numero rotulo="Prazo vencido" valor={abertos.filter((a) => a.vencido).length} href={`${BASE}/auditoria?fase=vencidos`} />
             <Numero rotulo="Possíveis sobreposições" valor={pares} nota="a revisar" href={`${BASE}/semelhantes?classe=sobreposicao`} />
             <Numero rotulo="Inconsistências financeiras" valor={financeiros} nota="possíveis, a conferir" href={`${BASE}/auditoria?grupo=financeiro`} />
@@ -86,6 +86,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
         </section>
       )}
 
+      <LegendaSemaforo />
       <div className="cartao overflow-x-auto p-0">
         <table className="tabela !text-xs min-w-[1000px]">
           <thead><tr><th>Contrato</th><th>Fornecedor</th><th>Secretaria</th><th>Objeto</th><th>Vigência</th><th className="n">Atualizado</th><th className="n">Empenhado</th><th className="n">Pago</th><th>Alertas</th><th>Dados</th></tr></thead>
@@ -100,7 +101,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
                   <td>{c.secretaria ?? '—'}</td><td>{c.objeto.slice(0, 140)}{c.objeto.length > 140 ? '…' : ''}<div className="text-slate-500">{c.categoria}</div></td>
                   <td className="whitespace-nowrap">{dia(c.inicio)}<div>a {dia(c.fim)}</div></td><td className="n">{brl(c.valorAtual)}</td>
                   <td className="n">{conf ? brl(c.conc.confirmado.empenhado) : '—'}</td><td className="n">{conf ? brl(c.conc.confirmado.pago) : '—'}{!conf && <div className="whitespace-normal font-normal text-left"><SeloVinculo s={c.conc.situacao} /></div>}</td>
-                  <td>{as.length ? <Selo tom={graves ? 'grave' : 'atencao'}>{as.length}{graves ? ` (${graves} grave)` : ''}</Selo> : '—'}</td><td><SeloQualidade q={qualidade} /></td>
+                  <td>{as.length ? <Selo tom={graves ? 'grave' : 'atencao'}>{as.length}{graves ? ` (${graves} grave)` : ''}</Selo> : avaliado && qualidade.nivel !== 'DADOS INSUFICIENTES' ? <Selo tom="bom">sem alerta</Selo> : <Selo tom="neutro">não avaliado</Selo>}</td><td><SeloQualidade q={qualidade} /></td>
                 </tr>
               );
             })}

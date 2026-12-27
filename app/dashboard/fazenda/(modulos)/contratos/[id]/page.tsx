@@ -3,6 +3,7 @@ import { exigir } from '@/lib/financas/auth';
 import { brl } from '@/lib/financas/dinheiro';
 import { prismaSistema } from '@/lib/financas/db';
 import { chaveLigada } from '@/lib/financas/chaves';
+import { valorAtualizado } from '@/lib/financas/contratos/dados';
 import { AbasContratos } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
 import ContratoInteligencia from '@/app/dashboard/fazenda/_componentes/ContratoInteligencia';
 
@@ -47,7 +48,7 @@ export default async function Contrato({ params }: { params: { id: string } }) {
       </div>
       <div className="grid gap-3 md:grid-cols-4 text-sm">
         <div className="cartao"><div className="text-xs text-slate-500">Situação</div>{c.situacao}<div className="text-xs text-slate-500 mt-1">Vigência {d(c.inicio)} → {d(c.fim)}</div></div>
-        <div className="cartao"><div className="text-xs text-slate-500">Valor inicial / atual</div>{brl(c.valorInicial)} / <b>{brl(c.valorAtual)}</b></div>
+        <div className="cartao"><div className="text-xs text-slate-500">Valor inicial / atual</div>{brl(c.valorInicial)} / <b>{brl(valorAtualizado(c).valor)}</b>{valorAtualizado(c).pelosItens && <div className="text-xs text-slate-500 mt-1">pelos itens na página do contrato</div>}</div>
         <div className="cartao"><div className="text-xs text-slate-500">Empenhado líquido / liquidado / pago (ligados)</div>{brl(soma('Empenho') - anulado)} / {brl(soma('Liquidação'))} / <b>{brl(soma('Pagamento'))}</b></div>
         <div className="cartao"><div className="text-xs text-slate-500">Credor · processo · modalidade</div>{c.fornecedorDoc} · {c.processo || '—'} · {c.modalidade || '—'}</div>
       </div>
@@ -55,7 +56,7 @@ export default async function Contrato({ params }: { params: { id: string } }) {
 
       <div className="cartao overflow-x-auto">
         <h2 className="font-semibold mb-1">Linha do tempo: assinatura, empenho, liquidação e pagamento</h2>
-        <p className="text-xs text-slate-500 mb-2">Do mais recente para o mais antigo. Empenhos ligados por dedução (o portal não traz o vínculo). Certeza mostrada em cada linha. Só empenhos já coletados aparecem.</p>
+        <p className="text-xs text-slate-500 mb-2">Do mais recente para o mais antigo. A certeza da ligação com o contrato aparece em cada linha, porque o portal não informa o número do contrato no empenho. Só empenhos já coletados aparecem.</p>
         <table className="tabela">
           <thead><tr><th>Data</th><th>Etapa</th><th>Número</th><th>Empenho</th><th className="n">Valor</th><th>Certeza da ligação</th><th>Obs.</th></tr></thead>
           <tbody>
@@ -63,7 +64,7 @@ export default async function Contrato({ params }: { params: { id: string } }) {
               <tr key={i}>
                 <td className="whitespace-nowrap">{d(e.data)}</td><td>{e.tipo}</td><td>{e.numero}</td><td>{e.empenho ?? ''}</td>
                 <td className="n">{e.valor === null ? '' : brl(e.valor)}</td>
-                <td>{e.certeza ? <span className={`selo ${e.certeza === 'alta' ? 'bg-emerald-100 text-emerald-900' : 'bg-amber-100 text-amber-900'}`}>{e.certeza}</span> : ''}</td>
+                <td>{e.certeza ? <span className={`selo ${e.certeza === 'alta' ? 'bg-emerald-100 text-emerald-900' : 'bg-orange-100 text-orange-900'}`}>{e.certeza}</span> : ''}</td>
                 <td className="text-xs text-slate-500">{e.obs}</td>
               </tr>
             ))}

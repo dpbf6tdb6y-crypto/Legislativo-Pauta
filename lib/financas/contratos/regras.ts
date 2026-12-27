@@ -4,24 +4,43 @@ import type { Achado, DefRegra, Evidencia } from '@/lib/financas/regras/motor';
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { brl, pctBp } from '@/lib/financas/dinheiro';
 import { diasAte } from '@/lib/financas/painel/contratos';
-import { carregarContratos, emLotes, fonteLida, ultimaComparacao, type ContratoCompleto } from './dados';
+import { anoInicial, carregarContratos, emLotes, fonteLida, ultimaComparacao, type ContratoCompleto } from './dados';
 import { valorPorTermos } from './conciliacao';
-import { diasUteis, ehContratacaoDireta, ehDispensa, limiteDispensa } from './legal';
+import { diasUteis, ehContratacaoDireta, ehDispensa, ehObra, limiteDispensa } from './legal';
 import { pagamentosCoincidentes, type PagamentoAnalise } from './pagamentos';
 import { agruparPorObjeto } from './semelhanca';
-import { palavras } from './texto';
+import { ehPublicaOuConcessionaria, normalizar, palavras } from './texto';
 import { alcancaMunicipio, divergenciasPncp, sancaoVigente } from './fontes';
 
-const LEI = 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/L14133.htm';
+export const LEI = 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/L14133.htm';
 const LEI4320 = 'https://www.planalto.gov.br/ccivil_03/leis/l4320.htm';
 const PORTAL = 'Portal da Transparência', PNCP = 'PNCP';
-const data = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split('-').reverse().join('/') : 'não informada');
-const nome = (c: { numero: string; ano: number; fornecedorNome: string }) => `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome})`;
-const ev = (rotulo: string, valor: string, fonte = PORTAL): Evidencia => ({ rotulo, valor, fonte });
-const doContrato = (c: ContratoCompleto, codigo: string, a: Omit<Achado, 'chaveUnica' | 'entidade' | 'entidadeId'> & { sufixo?: string }): Achado => {
+/** Contratos do período analisado. As regras rodam em sequência com o mesmo cliente: uma leitura serve a todas por um minuto. */
+const memoria = new WeakMap<object, { ate: number; dados: Promise<ContratoCompleto[]> }>();
+export function base(db: DbPrefeitura, hoje = new Date()): Promise<ContratoCompleto[]> {
+  const m = memoria.get(db);
+  if (m && m.ate > Date.now()) return m.dados;
+  const dados = anoInicial(db).then((desde) => carregarContratos(db, hoje, { desde }));
+  memoria.set(db, { ate: Date.now() + 60_000, dados });
+  dados.catch(() => memoria.delete(db));
+  return dados;
+}
+export const data = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split('-').reverse().join('/') : 'não informada');
+export const nome = (c: { numero: string; ano: number; fornecedorNome: string }) => `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome})`;
+export const ev = (rotulo: string, valor: string, fonte = PORTAL): Evidencia => ({ rotulo, valor, fonte });
+export const doContrato = (c: ContratoCompleto, codigo: string, a: Omit<Achado, 'chaveUnica' | 'entidade' | 'entidadeId'> & { sufixo?: string }): Achado => {
   const { sufixo, ...resto } = a;
   return { chaveUnica: `${codigo}:${c.idOrigem}${sufixo ? `:${sufixo}` : ''}`, entidade: 'contrato', entidadeId: String(c.id), ...resto };
 };
+/** Contratações em que é normal haver um contrato por fornecedor para o mesmo objeto. */
+const VARIOS_FORNECEDORES = /\b(SHOW|ARTISTIC[AO]S?|ARTISTAS?|MUSICA(L|IS)|BANDAS?|AGRICULTURA FAMILIAR|AGRICULTOR(ES)?|CREDENCIAMENTO|CHAMADA PUBLICA)\b/;
+/** Quantas vezes o prazo atual cabe no original. O original vem do PNCP; sem ele, supõe 12 meses. */
+export function vezesDoPrazo(c: { inicio: Date | null; fim: Date | null; pncp: { inicio: Date | null; fim: Date | null } | null }): number {
+  if (!c.inicio || !c.fim) return 1;
+  const dias = (a: Date, b: Date) => (b.getTime() - a.getTime()) / 86400000, atual = dias(c.inicio, c.fim);
+  const original = c.pncp?.inicio && c.pncp.fim && c.pncp.fim < c.fim ? dias(c.pncp.inicio, c.pncp.fim) : 365;
+  return original < 30 || atual <= original * 1.05 ? 1 : atual / original;
+}
 const semPncp = async (db: DbPrefeitura, fonte = 'pncp') => ((await fonteLida(db, fonte)) ? null : 'a coleta do PNCP ainda não rodou');
 const semTermos = async (db: DbPrefeitura) => ((await semPncp(db, 'pncp_detalhes')) ?? ((await db.termoContrato.count()) ? null : 'nenhum termo aditivo coletado'));
 
@@ -33,9 +52,9 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     condicoes: 'Contrato com valor informado e empenhos de vínculo confirmado.', dadosNecessarios: 'Valor atual, pagamentos e descontos.', excecoes: 'Reajuste ou aditivo ainda não refletido no cadastro do portal; contrato por estimativa.',
     parametrosPadrao: { toleranciaPct: 0 },
     async avaliar(db, p) {
-      return (await carregarContratos(db)).filter((c) => c.valorAtual > 0n && !c.pncp?.receita && !/LEIL/i.test(c.modalidade) && c.conc.confirmado.pago * 10000n > c.valorAtual * BigInt(10000 + Math.round(Number(p.toleranciaPct ?? 0) * 100))).map((c) => doContrato(c, 'IC01', {
+      return (await base(db)).filter((c) => c.valorAtual > 0n && !c.pncp?.receita && !/LEIL/i.test(c.modalidade) && c.conc.confirmado.pago * 10000n > c.valorAtual * BigInt(10000 + Math.round(Number(p.toleranciaPct ?? 0) * 100))).map((c) => doContrato(c, 'IC01', {
         resumo: `${nome(c)}: pago ${brl(c.conc.confirmado.pago)}, acima do valor atual de ${brl(c.valorAtual)}`, valorEncontrado: brl(c.conc.confirmado.pago - c.valorAtual), confianca: 'media',
-        evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual)), ev('Empenhado', brl(c.conc.confirmado.empenhado)), ev('Pago', brl(c.conc.confirmado.pago)), ev('Empenhos', c.conc.confirmado.empenhos ? c.empenhos.filter((e) => e.certeza === 'alta').map((e) => e.numero).slice(0, 20).join(', ') : '')],
+        evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual), c.valorPelosItens ? 'itens da página do contrato no portal' : PORTAL), ev('Empenhado', brl(c.conc.confirmado.empenhado)), ev('Pago', brl(c.conc.confirmado.pago)), ev('Empenhos', c.conc.confirmado.empenhos ? c.empenhos.filter((e) => e.certeza === 'alta').map((e) => e.numero).slice(0, 20).join(', ') : '')],
         limitacoes: ['Um aditivo ou reajuste pode não estar no cadastro do portal.', ...c.conc.limitacoes].join(' '),
       }));
     },
@@ -77,30 +96,33 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC03', versao: 1, gravidade: 'grave', titulo: 'Alteração de valor acima do percentual legal',
     baseLegal: 'Lei 14.133/2021, arts. 125 e 126; Lei 8.666/1993, art. 65, §§ 1º e 2º (contratos antigos)', fonteJuridica: LEI, vigenteDesde: '1993-06-22',
-    descricao: 'Com termos publicados no PNCP, soma só acréscimos e supressões e compara com o valor inicial (25%; 50% para acréscimo em reforma). Sem termos, compara valor atual e inicial apenas de contratos de até 12 meses, com confiança baixa.',
+    descricao: 'Com termos publicados no PNCP, soma só acréscimos e supressões e compara com o valor inicial (25%; 50% para acréscimo em reforma). Sem termos com valor, usa a soma dos itens da página do contrato no portal, que mostra o que foi acrescido: desconta antes a renovação do prazo, que repete o valor do ano.',
     condicoes: 'Valor inicial informado. Acréscimos e supressões são calculados em separado, sem compensar um com o outro.', dadosNecessarios: 'Valor inicial, valor atual e termos.', excecoes: 'Reajuste, repactuação, revisão e prorrogação não entram no limite; supressão por acordo entre as partes; a base correta é o valor inicial atualizado.',
     parametrosPadrao: { pct: 25, pctReforma: 50 },
     async avaliar(db, p) {
       const out: Achado[] = [];
       // Nova Lima costuma publicar o aditivo como arquivo do contrato, sem preencher o termo com os valores
       const arquivos = await db.documentoPublico.findMany({ where: { contratoId: { not: null }, OR: [{ tipo: { contains: 'Aditivo' } }, { tipo: { contains: 'Apostilamento' } }] }, select: { contratoId: true, titulo: true, tipo: true } });
-      for (const c of await carregarContratos(db)) {
+      for (const c of await base(db)) {
         if (c.valorInicial <= 0n) continue;
         const arqs = arquivos.filter((a) => a.contratoId === c.id);
         const reforma = /\bREFORMA\b/i.test(c.objeto);
         const lim = BigInt(Math.round(Number(reforma ? p.pctReforma : p.pct) * 100)), limSup = BigInt(Math.round(Number(p.pct) * 100));
-        const t = valorPorTermos(c.valorInicial, c.termos), comTermos = c.termos.some((x) => x.acrescimoSupressao && x.valorAcrescido !== null);
-        const anual = !!c.inicio && !!c.fim && c.fim.getTime() - c.inicio.getTime() <= 367 * 86400000;
-        if (!comTermos && (c.termos.length > 0 || !anual)) continue; // o aumento pode ser só prorrogação
+        // a soma dos itens do portal vale mais que os termos do PNCP: ali o "valor acrescido" às vezes repete o total do contrato
+        const t = valorPorTermos(c.valorInicial, c.termos), comTermos = !c.valorPelosItens && c.termos.some((x) => x.acrescimoSupressao && x.valorAcrescido !== null);
+        const anual = !!c.inicio && !!c.fim && c.fim.getTime() - c.inicio.getTime() <= 367 * 86400000, obra = ehObra(c);
+        if (!comTermos && !c.valorPelosItens && (c.termos.length > 0 || !anual)) continue; // o aumento pode ser só prorrogação
         const mais = comTermos ? t.acrescimos : c.valorAtual - c.valorInicial, menos = comTermos ? t.supressoes : 0n;
         const bpMais = (mais * 10000n) / c.valorInicial, bpMenos = (menos * 10000n) / c.valorInicial;
         if (bpMais <= lim && bpMenos <= limSup) continue;
         const bp = bpMais > lim ? bpMais : bpMenos;
+        // renovar por mais um ano repete o valor do ano: desconta isso antes de falar em acréscimo
+        const vezes = vezesDoPrazo(c), semRenovacao = comTermos ? bp : ((c.valorAtual * 100n - c.valorInicial * BigInt(Math.round(vezes * 100))) * 100n) / c.valorInicial;
+        const forte = comTermos || semRenovacao > lim;
         out.push(doContrato(c, 'IC03', {
-          resumo: `${nome(c)}: ${bpMais > lim ? 'acréscimo' : 'supressão'} de ${pctBp(bp)} sobre o valor inicial de ${brl(c.valorInicial)}`, valorEncontrado: pctBp(bp), confianca: comTermos ? 'media' : 'baixa',
-          gravidade: comTermos ? undefined : 'atencao',
-          evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual)), ...(comTermos ? c.termos.map((x) => ev(`Termo ${x.numero}`, `${x.tipo}: ${x.valorAcrescido === null ? 'valor não informado' : brl(x.valorAcrescido)}`, PNCP)) : [ev('Termos', arqs.length ? `${arqs.length} arquivo(s) publicado(s), sem valores preenchidos: ${arqs.map((a) => a.titulo || a.tipo).join('; ')}` : 'nenhum termo publicado encontrado', PNCP)])],
-          limitacoes: comTermos ? 'A lei usa o valor inicial atualizado, que não é publicado.' : 'Sem o termo não dá para separar acréscimo de reajuste ou revisão.',
+          resumo: `${nome(c)}: ${bpMais > lim ? 'acréscimo' : 'supressão'} de ${pctBp(bp)} sobre o valor inicial de ${brl(c.valorInicial)}`, valorEncontrado: pctBp(bp), confianca: forte && (obra || comTermos) ? 'media' : 'baixa', gravidade: forte ? undefined : 'atencao',
+          evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual), c.valorPelosItens ? 'itens da página do contrato no portal' : PORTAL), ...(c.valorPelosItens ? [ev('Valor que a lista do portal mostra', brl(c.valorCadastro))] : []), ...(!comTermos && vezes > 1 ? [ev('Prazo', `${vezes.toFixed(1).replace('.', ',')} vezes o original: a renovação explica parte do aumento; ${semRenovacao > 0n ? `sem ela, sobram ${pctBp(semRenovacao)}` : 'descontada, não sobra acréscimo'}`, 'cálculo pela vigência')] : []), ...(comTermos ? c.termos.map((x) => ev(`Termo ${x.numero}`, `${x.tipo}: ${x.valorAcrescido === null ? 'valor não informado' : brl(x.valorAcrescido)}`, PNCP)) : [ev('Termos', arqs.length ? `${arqs.length} arquivo(s) publicado(s), sem valores preenchidos: ${arqs.map((a) => a.titulo || a.tipo).join('; ')}` : 'nenhum termo publicado encontrado', PNCP)])],
+          limitacoes: comTermos ? 'A lei usa o valor inicial atualizado, que não é publicado.' : `Sem o valor de cada termo não dá para separar acréscimo de reajuste, revisão ou prorrogação.${bp > 100_000n ? ' Aumento de mais de 10 vezes: pode ser erro de digitação no portal.' : ''}`,
         }));
       }
       return out;
@@ -112,7 +134,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     descricao: 'Aponta o contrato com N ou mais termos publicados que mudaram o valor.', condicoes: 'Termos publicados no PNCP.', dadosNecessarios: 'Termos com valor acrescido.', excecoes: 'Prorrogação anual de serviço contínuo. A lei não fixa número máximo de aditivos: N é critério de acompanhamento.',
     parametrosPadrao: { minimo: 3 }, semDados: semTermos,
     async avaliar(db, p) {
-      return (await carregarContratos(db)).flatMap((c) => {
+      return (await base(db)).flatMap((c) => {
         const ts = c.termos.filter((t) => t.valorAcrescido !== null && t.valorAcrescido !== 0n);
         return ts.length < Number(p.minimo ?? 3) ? [] : [doContrato(c, 'IC04', {
           resumo: `${nome(c)}: ${ts.length} termos mudaram o valor`, valorEncontrado: `${ts.length} termos`, confianca: 'alta',
@@ -128,7 +150,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     parametrosPadrao: { dias: 60, saldoPct: 50 },
     async avaliar(db, p) {
       const hoje = new Date();
-      return (await carregarContratos(db, hoje)).flatMap((c) => {
+      return (await base(db, hoje)).flatMap((c) => {
         if (!c.vigente || !c.fim || c.conc.situacao !== 'confirmada' || c.conc.cobertura !== 'completa' || c.conc.saldoContratual === null) return [];
         const d = diasAte(c.fim, hoje), bp = (c.conc.saldoContratual * 10000n) / c.valorAtual;
         if (d < 0 || d > Number(p.dias ?? 60) || bp <= BigInt(Math.round(Number(p.saldoPct ?? 50) * 100))) return [];
@@ -147,7 +169,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     parametrosPadrao: { diasTolerancia: 0 }, semDados: semPncp,
     async avaliar(db, p) {
       const hoje = new Date(), out: Achado[] = [];
-      for (const c of await carregarContratos(db, hoje)) {
+      for (const c of await base(db, hoje)) {
         if (c.regime.regime !== 'Lei 14.133/2021' || !c.assinatura || c.sumiuEm) continue;
         const prazo = ehContratacaoDireta(c.modalidade) ? 10 : 20, max = prazo + Number(p.diasTolerancia ?? 0);
         const pub = c.pncp?.publicadoEm ?? null, n = diasUteis(c.assinatura, pub ?? hoje);
@@ -168,7 +190,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     descricao: 'Conta os dias úteis entre a assinatura e a divulgação de cada termo no PNCP. Usa os prazos do contrato (20 ou 10 dias úteis).', condicoes: 'Termo publicado no PNCP.', dadosNecessarios: 'Datas de assinatura e de publicação do termo.', excecoes: 'A lei não diz expressamente qual prazo vale para o aditivo: a leitura precisa ser confirmada pelo jurídico.',
     parametrosPadrao: { diasTolerancia: 0 }, semDados: semTermos,
     async avaliar(db, p) {
-      return (await carregarContratos(db)).filter((c) => c.regime.regime === 'Lei 14.133/2021').flatMap((c) => c.termos.flatMap((t) => {
+      return (await base(db)).filter((c) => c.regime.regime === 'Lei 14.133/2021').flatMap((c) => c.termos.flatMap((t) => {
         const prazo = ehContratacaoDireta(c.modalidade) ? 10 : 20;
         if (!t.assinatura || !t.publicadoEm) return [];
         const n = diasUteis(t.assinatura, t.publicadoEm);
@@ -182,7 +204,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC08', versao: 1, gravidade: 'atencao', titulo: 'Possível sobreposição entre contratos',
     baseLegal: 'Lei 14.133/2021, arts. 5º, 11 e 18 (planejamento, economicidade e estudo da necessidade)', fonteJuridica: LEI, vigenteDesde: '2021-04-01',
-    descricao: 'Usa a comparação da tela Contratos semelhantes e aponta só os pares com objeto parecido, vigências coincidentes e a mesma unidade ou secretaria.', condicoes: 'Pelo menos um contrato vigente; 30 dias ou mais em comum.', dadosNecessarios: 'Objeto, vigência e secretaria (pelos empenhos).', excecoes: 'Lotes da mesma licitação e pares já justificados com documento.',
+    descricao: 'Usa a comparação da tela Contratos semelhantes e aponta só os pares com objeto parecido, vigências coincidentes e a mesma unidade ou secretaria.', condicoes: 'Contratos do período analisado; 30 dias ou mais em comum.', dadosNecessarios: 'Objeto, vigência e secretaria (pelos empenhos).', excecoes: 'Lotes da mesma licitação, apresentações artísticas, chamadas da agricultura familiar e pares já justificados com documento.',
     parametrosPadrao: {},
     async avaliar(db) {
       const atuais = await db.semelhancaContrato.findMany({ where: { classificacao: 'sobreposicao', revisao: { not: 'justificavel' }, ultimaVezEm: await ultimaComparacao(db) } });
@@ -190,7 +212,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
       const cs = new Map((await emLotes([...new Set(atuais.flatMap((x) => [x.contratoAId, x.contratoBId]))], (ids) => db.contrato.findMany({ where: { id: { in: ids } } }))).map((c) => [c.id, c]));
       return atuais.flatMap((x) => {
         const a = cs.get(x.contratoAId), b = cs.get(x.contratoBId);
-        return !a || !b ? [] : [{
+        return !a || !b || [a, b].some((c) => VARIOS_FORNECEDORES.test(normalizar(c.objeto))) ? [] : [{
           chaveUnica: `IC08:${a.idOrigem}:${b.idOrigem}`, entidade: 'contrato' as const, entidadeId: String(b.id), confianca: 'baixa' as const,
           resumo: `${nome(a)} e ${nome(b)}: objetos semelhantes com vigências coincidentes`, valorEncontrado: pctBp(BigInt(x.textoBp), 0),
           evidencias: [ev(`Objeto ${a.numero}/${a.ano}`, a.objeto.slice(0, 400)), ev(`Objeto ${b.numero}/${b.ano}`, b.objeto.slice(0, 400)), ...(JSON.parse(x.sinais) as string[]).map((s) => ev('Elemento', s, 'comparação automática'))],
@@ -201,18 +223,18 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   },
   {
     codigo: 'IC09', versao: 1, gravidade: 'atencao', titulo: 'Possível fracionamento em dispensas de objeto semelhante',
-    baseLegal: 'Lei 14.133/2021, art. 75, I, II e § 1º (valores atualizados por decreto a cada ano)', fonteJuridica: LEI, vigenteDesde: '2021-04-01',
+    baseLegal: 'Lei 14.133/2021, art. 75, I, II e § 1º (valores atualizados por decreto a cada ano); Lei 8.666/1993, arts. 23, § 5º, e 24, I e II (contratos antigos)', fonteJuridica: LEI, vigenteDesde: '2021-04-01',
     descricao: 'Junta, no mesmo exercício, os contratos por dispensa com objetos semelhantes e compara a soma com o limite que valia na data de cada um. Resultado: POSSÍVEL FRACIONAMENTO: NECESSITA ANÁLISE.', condicoes: 'Dois ou mais processos de dispensa no ano, cada um dentro do limite.', dadosNecessarios: 'Modalidade, assinatura, objeto e valor inicial.', excecoes: 'Dispensa por outro inciso do art. 75 (emergência, entidade pública etc.); manutenção de veículos até o valor do § 7º; unidades gestoras diferentes; limites em dobro do § 2º.',
     parametrosPadrao: { semelhancaPct: 60 },
     async avaliar(db, p) {
-      const cs = (await carregarContratos(db)).filter((c) => ehDispensa(c.modalidade) && !/CHAMADA/i.test(c.modalidade) && c.assinatura && c.valorInicial > 0n && palavras(c.objeto).length > 1 && !/LOCACAO|LOCAÇÃO|ALUGUEL/i.test(c.objeto));
+      const cs = (await base(db)).filter((c) => ehDispensa(c.modalidade) && !/CHAMADA/i.test(c.modalidade) && c.assinatura && c.valorInicial > 0n && palavras(c.objeto).length > 1 && !/LOCACAO|LOCAÇÃO|ALUGUEL/i.test(c.objeto));
       const out: Achado[] = [];
       for (const ano of new Set(cs.map((c) => c.assinatura!.getUTCFullYear()))) {
         for (const todos of agruparPorObjeto(cs.filter((c) => c.assinatura!.getUTCFullYear() === ano), Number(p.semelhancaPct ?? 60) / 100)) {
           if (todos.length < 2) continue;
           const ordenados = [...todos].sort((a, b) => a.assinatura!.getTime() - b.assinatura!.getTime() || a.id - b.id);
           const l = limiteDispensa(ordenados.at(-1)!.assinatura!);
-          if (!l || ordenados.some((c) => c.regime.regime === 'Lei 8.666/1993')) continue;
+          if (!l) continue;
           const porValor = ordenados.every((c) => /POR VALOR/i.test(c.modalidade)), obra = ordenados.some((c) => ['Obras e engenharia', 'Manutenção de veículos'].includes(c.categoria)), limite = obra ? l.obras : l.demais;
           // um processo com vários vencedores é uma dispensa só; processo que passa do limite sozinho usa outra hipótese legal
           const porProcesso = new Map<string, bigint>(), chave = (c: (typeof todos)[number]) => c.processo || `contrato ${c.id}`;
@@ -237,7 +259,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     descricao: 'Compara o mesmo contrato nas duas fontes: valor inicial, datas de assinatura e de vigência.', condicoes: 'Relação confirmada entre os dois registros.', dadosNecessarios: 'Contrato nas duas fontes.', excecoes: 'Aditivo já lançado em uma fonte e ainda não na outra.',
     parametrosPadrao: {}, semDados: semPncp,
     async avaliar(db) {
-      return (await carregarContratos(db)).flatMap((c) => {
+      return (await base(db)).flatMap((c) => {
         const ds = c.pncp ? divergenciasPncp(c, c.pncp, c.termos) : [], prorrogado = ds.length === 1 && ds[0].campo === 'fim da vigência' && c.fim! > c.pncp!.fim!;
         return !ds.length ? [] : [doContrato(c, 'IC10', {
           resumo: `${nome(c)}: ${ds.map((d) => d.campo).join(', ')} diferente(s) entre as fontes`, valorEncontrado: ds.map((d) => `${d.campo}: ${d.portal} × ${d.pncp}`).join('; '), confianca: prorrogado ? 'media' : 'alta',
@@ -249,12 +271,12 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC11', versao: 1, gravidade: 'grave', titulo: 'Fornecedor com sanção vigente que pode alcançar o município',
     baseLegal: 'Lei 14.133/2021, arts. 14, III, 91, § 4º, e 156, §§ 4º e 5º', fonteJuridica: LEI, vigenteDesde: '2021-04-01',
-    descricao: 'Cruza os fornecedores de contratos vigentes com o CEIS e o CNEP. Só aponta sanção em vigor cuja abrangência possa alcançar Nova Lima.', condicoes: 'Contrato vigente e sanção em vigor.', dadosNecessarios: 'CNPJ, tipo, vigência e abrangência da sanção.', excecoes: 'Impedimento aplicado por outro ente vale só para ele (art. 156, § 4º); sanção posterior à assinatura não encerra o contrato sozinha; decisão judicial suspendendo a sanção.',
+    descricao: 'Cruza os fornecedores com o CEIS e o CNEP. Aponta sanção que possa alcançar Nova Lima e que esteja em vigor com o contrato vigente, ou que estava em vigor no dia da assinatura.', condicoes: 'Sanção em vigor hoje (contrato vigente) ou na data da assinatura.', dadosNecessarios: 'CNPJ, tipo, vigência e abrangência da sanção.', excecoes: 'Impedimento aplicado por outro ente vale só para ele (art. 156, § 4º); sanção posterior à assinatura não encerra o contrato sozinha; decisão judicial suspendendo a sanção.',
     parametrosPadrao: {}, semDados: async (db) => ((await fonteLida(db, 'sancoes')) ? null : 'a coleta do CEIS e do CNEP ainda não rodou'),
     async avaliar(db) {
-      const hoje = new Date(), ss = (await db.sancaoFornecedor.findMany({ where: { sumiuEm: null } })).filter((s) => sancaoVigente(s, hoje) && alcancaMunicipio(s) !== 'nao');
+      const hoje = new Date(), ss = (await db.sancaoFornecedor.findMany({ where: { sumiuEm: null } })).filter((s) => alcancaMunicipio(s) !== 'nao');
       if (!ss.length) return [];
-      return (await carregarContratos(db, hoje)).filter((c) => c.vigente).flatMap((c) => ss.filter((s) => s.documento === c.fornecedorDoc).map((s) => doContrato(c, 'IC11', {
+      return (await base(db, hoje)).flatMap((c) => ss.filter((s) => s.documento === c.fornecedorDoc && ((c.vigente && sancaoVigente(s, hoje)) || (c.assinatura && s.inicio && sancaoVigente(s, c.assinatura)))).map((s) => doContrato(c, 'IC11', {
         sufixo: `${s.cadastro}-${s.codigo}`, resumo: `${nome(c)}: fornecedor consta no ${s.cadastro} (${s.categoria}), de ${data(s.inicio)} a ${data(s.fim)}`, valorEncontrado: s.categoria, confianca: alcancaMunicipio(s) === 'sim' ? 'media' : 'baixa',
         gravidade: alcancaMunicipio(s) === 'sim' ? undefined : 'atencao',
         evidencias: [ev('Sanção', s.categoria, s.cadastro), ev('Órgão', `${s.orgao} ${s.uf}`, s.cadastro), ev('Abrangência', s.abrangencia || 'não informada', s.cadastro), ev('Fundamento', s.fundamento || 'não informado', s.cadastro), ev('Assinatura do contrato', data(c.assinatura))],
@@ -288,11 +310,11 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC13', versao: 1, gravidade: 'atencao', titulo: 'Vigência total acima do prazo máximo de referência',
     baseLegal: 'Lei 14.133/2021, arts. 106, 107 e 111; Lei 8.666/1993, art. 57, II e § 4º (contratos antigos)', fonteJuridica: LEI, vigenteDesde: '1993-06-22',
-    descricao: 'Compara a duração total com 10 anos (lei nova) ou 60 meses mais 12 excepcionais (lei antiga). No período em que as duas leis valiam, usa o prazo maior.', condicoes: 'Contrato vigente com início e fim.', dadosNecessarios: 'Vigência e data de assinatura.', excecoes: 'Obra por escopo, locação de imóvel, concessão, contrato que gera receita e os casos dos arts. 108 a 114.',
+    descricao: 'Compara a duração total com 10 anos (lei nova) ou 60 meses mais 12 excepcionais (lei antiga). No período em que as duas leis valiam, usa o prazo maior.', condicoes: 'Contrato com início e fim.', dadosNecessarios: 'Vigência e data de assinatura.', excecoes: 'Obra por escopo, locação de imóvel, concessão, contrato que gera receita e os casos dos arts. 108 a 114.',
     parametrosPadrao: { anosLeiNova: 10, mesesLeiAntiga: 72 },
     async avaliar(db, p) {
-      return (await carregarContratos(db)).flatMap((c) => {
-        if (!c.vigente || !c.inicio || !c.fim || c.pncp?.receita || ['Locação de imóvel', 'Obras e engenharia'].includes(c.categoria)) return [];
+      return (await base(db)).flatMap((c) => {
+        if (!c.inicio || !c.fim || c.pncp?.receita || ehPublicaOuConcessionaria(c.fornecedorNome) || /\bSPE\b|CONCESSAO|CONCESSÃO|PARCERIA P[UÚ]BLICO/i.test(`${c.fornecedorNome} ${c.objeto} ${c.tipo}`) || ['Locação de imóvel', 'Obras e engenharia'].includes(c.categoria)) return [];
         const meses = (c.fim.getUTCFullYear() - c.inicio.getUTCFullYear()) * 12 + c.fim.getUTCMonth() - c.inicio.getUTCMonth() + (c.fim.getUTCDate() > c.inicio.getUTCDate() + 1 ? 1 : 0);
         const max = c.regime.regime === 'Lei 8.666/1993' ? Number(p.mesesLeiAntiga ?? 72) : Number(p.anosLeiNova ?? 10) * 12;
         return meses <= max ? [] : [doContrato(c, 'IC13', {
@@ -305,14 +327,24 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC14', versao: 1, gravidade: 'atencao', titulo: 'Documento do contrato não localizado nas fontes públicas',
     baseLegal: 'Lei 12.527/2011, art. 8º, § 1º, IV; Lei 14.133/2021, arts. 91 e 94', fonteJuridica: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2011/lei/l12527.htm', vigenteDesde: '2012-05-16',
-    descricao: 'Contrato vigente em que o portal informa não haver documento anexado e que também não tem arquivo no PNCP.', condicoes: 'O portal informa expressamente a falta do anexo.', dadosNecessarios: 'Indicação de documento no portal e arquivos do PNCP.', excecoes: 'Documento publicado em outro endereço oficial.',
+    descricao: 'Contrato em que o portal informa não haver documento anexado e que também não tem arquivo no PNCP. Os encerrados saem somados por exercício.', condicoes: 'O portal informa expressamente a falta do anexo.', dadosNecessarios: 'Indicação de documento no portal e arquivos do PNCP.', excecoes: 'Documento publicado em outro endereço oficial.',
     parametrosPadrao: {}, semDados: async (db) => ((await db.contrato.count({ where: { possuiDocumento: { not: null } } })) ? null : 'o portal ainda não foi lido com a indicação de documento'),
     async avaliar(db) {
-      const docs = new Set((await db.documentoPublico.findMany({ where: { fonte: 'pncp', contratoId: { not: null } }, select: { contratoId: true } })).map((d) => d.contratoId));
-      return (await carregarContratos(db)).filter((c) => c.vigente && c.possuiDocumento === false && !docs.has(c.id)).map((c) => doContrato(c, 'IC14', {
-        resumo: `${nome(c)}: documento não localizado nas fontes consultadas`, valorEncontrado: 'não localizado', confianca: 'media',
-        evidencias: [ev('Documento anexado', 'o portal informa que não há'), ev('Arquivos', c.pncp ? 'nenhum arquivo listado' : 'contrato não relacionado ao PNCP', PNCP)], limitacoes: 'O documento pode existir no processo administrativo.',
-      }));
+      const docs = new Set((await db.documentoPublico.findMany({ where: { fonte: { in: ['pncp', 'portal'] }, contratoId: { not: null } }, select: { contratoId: true } })).map((d) => d.contratoId));
+      const faltam = (await base(db)).filter((c) => c.possuiDocumento === false && !docs.has(c.id)), antigos = new Map<number, ContratoCompleto[]>();
+      for (const c of faltam) if (!c.vigente) antigos.set(c.ano, [...(antigos.get(c.ano) ?? []), c]);
+      return [
+        ...faltam.filter((c) => c.vigente).map((c) => doContrato(c, 'IC14', {
+          resumo: `${nome(c)}: documento não localizado nas fontes consultadas`, valorEncontrado: 'não localizado', confianca: 'media',
+          evidencias: [ev('Documento anexado', 'o portal informa que não há'), ev('Arquivos', c.pncp ? 'nenhum arquivo listado' : 'contrato não relacionado ao PNCP', PNCP)], limitacoes: 'O documento pode existir no processo administrativo.',
+        })),
+        // encerrados: um apontamento por exercício, para não afogar o que ainda dá para corrigir
+        ...[...antigos].map(([ano, cs]) => ({
+          chaveUnica: `IC14:encerrados:${ano}`, entidade: 'indicador' as const, entidadeId: String(ano), confianca: 'media' as const,
+          resumo: `${cs.length} contrato(s) encerrado(s) de ${ano} sem documento localizado nas fontes consultadas`, valorEncontrado: `${cs.length} contrato(s)`,
+          evidencias: cs.slice(0, 40).map((c) => ev(`${c.numero}/${c.ano}`, `${c.fornecedorNome} · ${brl(c.valorAtual)}`)), limitacoes: 'Os documentos podem existir nos processos administrativos.',
+        })),
+      ];
     },
   },
   {

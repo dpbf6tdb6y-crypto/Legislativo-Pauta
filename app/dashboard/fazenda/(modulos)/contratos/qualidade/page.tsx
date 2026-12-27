@@ -27,7 +27,7 @@ export default async function Qualidade() {
       <AbasContratos atual="qualidade" perfil={s.perfil} />
       <h1 className="text-lg font-semibold">Qualidade dos dados</h1>
       <div className="grid gap-2 grid-cols-2 md:grid-cols-5">
-        <Numero rotulo="Dados suficientes" valor={n('DADOS SUFICIENTES')} /><Numero rotulo="Dados parciais" valor={n('DADOS PARCIAIS')} /><Numero rotulo="Dados insuficientes" valor={n('DADOS INSUFICIENTES')} href={`${BASE}/visao-geral?aviso=insuficientes`} />
+        <Numero tom="bom" rotulo="Dados suficientes" valor={n('DADOS SUFICIENTES')} /><Numero tom="atencao" rotulo="Dados parciais" valor={n('DADOS PARCIAIS')} /><Numero tom="grave" rotulo="Dados insuficientes" valor={n('DADOS INSUFICIENTES')} href={`${BASE}/visao-geral?aviso=insuficientes`} />
         <Numero rotulo="Vinculação não confirmada" valor={ls.filter((l) => l.c.conc.situacao === NAO_CONFIRMADA).length} href={`${BASE}/visao-geral?aviso=nao_confirmados`} /><Numero rotulo="Divergências entre fontes" valor={div.length} />
       </div>
       <section className="cartao overflow-x-auto"><h2 className="font-semibold">Fontes consultadas</h2>
@@ -36,6 +36,12 @@ export default async function Qualidade() {
           {Object.entries(FONTES_NOVAS).map(([k, nome]) => { const f = d.novas.find((x) => x.fonte === k); return <tr key={k}><td>{nome}</td><td>{f?.dadosAte ? `dados até ${dia(f.dadosAte)}` : 'não informada'}</td><td>{momento(f?.ultimoSucesso)}</td><td>{!d.publicasLigadas && !f?.ultimoSucesso ? <Selo tom="neutro">coleta desligada</Selo> : f?.falhasSeguidas ? <Selo tom="grave">fora do ar há {f.falhasSeguidas} tentativa(s)</Selo> : !f?.ultimoSucesso ? <Selo tom="neutro">nunca lida</Selo> : idadeDias(f.ultimoSucesso, hoje) > 2 ? <Selo tom="atencao">atrasada</Selo> : <Selo tom="bom">em dia</Selo>}{tecnico && f?.erro && <div className="text-xs">{f.erro}</div>}</td></tr>; })}
         </tbody></table>
         {!d.publicasLigadas && <p className="text-xs text-slate-500 mt-1">A coleta do PNCP, das sanções e dos documentos começa desligada. O administrador liga em Chaves e perfis.</p>}
+      </section>
+      <section className="cartao overflow-x-auto"><h2 className="font-semibold">Cobertura por ano</h2>
+        <table className="tabela"><thead><tr><th>Ano</th><th className="n">Contratos</th><th className="n">Páginas de contrato lidas</th><th className="n">Empenhos no portal</th><th className="n">Empenhos guardados</th><th>Situação</th></tr></thead><tbody>
+          {d.cobertura.map((x) => <tr key={x.ano}><td>{x.ano}</td><td className="n">{x.contratos}</td><td className="n">{x.paginasLidas}</td><td className="n">{x.total ?? '—'}</td><td className="n">{x.guardados}</td><td>{x.corrente ? <Selo tom="neutro">ano corrente, lido toda noite</Selo> : x.completo ? <Selo tom="bom">completo</Selo> : x.guardados ? <Selo tom="atencao">em carga</Selo> : <Selo tom="grave">ainda não lido</Selo>}</td></tr>)}
+        </tbody></table>
+        <p className="text-xs text-slate-500 mt-1">A coleta da noite lê os anos anteriores aos poucos, do mais recente para o mais antigo, até completar. Cada empenho vem com as liquidações e os pagamentos dele.</p>
       </section>
       <div className="grid gap-3 lg:grid-cols-2">
         <section className="cartao"><h2 className="font-semibold">O que falta nos contratos</h2><ul className="text-sm">{[...motivos].sort((a, b) => b[1] - a[1]).map(([k, q]) => <li key={k} className="flex justify-between border-b border-slate-100 py-1"><span>{k}</span><b>{q}</b></li>)}</ul></section>

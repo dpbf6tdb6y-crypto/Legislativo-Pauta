@@ -1,10 +1,11 @@
 // O que as telas da inteligência de contratos mostram. As contas ficam aqui (testáveis); a tela só desenha.
 import type { DbPrefeitura } from '@/lib/financas/db';
+import { coberturaPorAno } from '@/lib/financas/coleta/anteriores';
 import { frescorFontes, idadeDias } from '@/lib/financas/coleta/frescor';
 import { diasAte } from '@/lib/financas/painel/contratos';
 import { lerProblemas } from '@/lib/compliance/problemas';
 import { ehContratacaoDireta } from './legal';
-import { carregarContratos, emLotes, FONTES_NOVAS, ultimaComparacao, type ContratoCompleto } from './dados';
+import { anoInicial, carregarContratos, emLotes, FONTES_NOVAS, ultimaComparacao, type ContratoCompleto } from './dados';
 import { NAO_CONFIRMADA } from './conciliacao';
 import { divergenciasPncp } from './fontes';
 import { qualidadeContrato, verificarDocumentos, type DocResumo, type Qualidade, type SituacaoDocumento } from './qualidade';
@@ -15,6 +16,9 @@ export interface ApontamentoLigado extends ApontamentoBanco { contratoId: number
 
 /** Regras que falam de contrato ou da despesa dele (as antigas e as novas). */
 export const REGRAS_DE_CONTRATO = /^(IC\d+|C\d\w*|O3)$/;
+
+/** As que comparam valores: contrato, empenho, liquidação e pagamento. */
+export const REGRAS_FINANCEIRAS = ['IC01', 'IC02', 'IC03', 'IC12', 'IC16', 'IC21', 'IC25', 'O3', 'C4'];
 
 /** Apontamentos com o contrato (direto ou pelo empenho de vínculo confirmado) e o andamento no fluxo que já existe. Não cria nada. */
 export async function apontamentosLigados(db: DbPrefeitura, hoje = new Date()): Promise<ApontamentoLigado[]> {
@@ -60,22 +64,23 @@ export function totaisVisao(ls: LinhaVisao[], hoje: Date) {
 
 /** Situação dos dados: vai no pé de toda tela e nos arquivos exportados. */
 export async function situacaoDados(db: DbPrefeitura, hoje = new Date()) {
-  const [fontes, novas, faixa, ligadas] = await Promise.all([
-    frescorFontes(db), db.fonteColeta.findMany(), db.empenho.aggregate({ _min: { data: true }, _max: { data: true } }), db.chave.findFirst({ where: { nome: 'coleta_fontes_publicas' } }),
+  const desde = await anoInicial(db);
+  const [cobertura, fontes, novas, faixa, ligadas] = await Promise.all([
+    coberturaPorAno(db, desde, hoje), frescorFontes(db), db.fonteColeta.findMany(), db.empenho.aggregate({ _min: { data: true }, _max: { data: true } }), db.chave.findFirst({ where: { nome: 'coleta_fontes_publicas' } }),
   ]);
   const c = fontes.find((f) => f.chave === 'contratos')!, e = fontes.find((f) => f.chave === 'empenhos')!;
-  const atrasada = idadeDias(c.baixadoEm, hoje) > 2;
-  const limitacoes = ['O portal não publica a ligação entre contrato e empenho: só entram nos totais os empenhos que citam o contrato, o processo ou o edital, ou que uma pessoa confirmou.', 'A falta de alerta não garante regularidade.'];
+  const atrasada = idadeDias(c.baixadoEm, hoje) > 2, faltam = cobertura.filter((x) => !x.corrente && !x.completo);
+  const limitacoes = [`Período analisado: contratos de ${desde} em diante, e os mais antigos que ainda estão vigentes.`, 'Só entram nos totais os empenhos com prova de vínculo: a despesa aparece na página do contrato no portal, o texto cita o contrato, o processo ou o edital, ou uma pessoa confirmou.', ...(faltam.length ? [`Empenhos ainda não carregados por inteiro: ${faltam.map((x) => x.ano).join(', ')}. Os totais desses anos estão incompletos.`] : []), 'A falta de alerta não garante regularidade.'];
   if (atrasada) limitacoes.unshift(c.baixadoEm ? 'ATENÇÃO: a lista de contratos está sem atualização há mais de 2 dias.' : 'ATENÇÃO: a lista de contratos ainda não foi coletada.');
   const semLer = Object.entries(FONTES_NOVAS).filter(([k]) => !novas.find((n) => n.fonte === k)?.ultimoSucesso).map(([, n]) => n);
   if (semLer.length) limitacoes.push(`Fontes ainda não lidas: ${semLer.join('; ')}.`);
-  return { portal: c.portal, coleta: c.baixadoEm, empenhos: e.baixadoEm, de: faixa._min.data, ate: faixa._max.data, atrasada, limitacoes, novas, fontes, publicasLigadas: ligadas?.ligada ?? false };
+  return { portal: c.portal, coleta: c.baixadoEm, empenhos: e.baixadoEm, de: faixa._min.data, ate: faixa._max.data, atrasada, limitacoes, novas, fontes, cobertura, publicasLigadas: ligadas?.ligada ?? false };
 }
 
 const resumoDoc = (d: { tipo: string; titulo: string; situacao: string; confianca: string; extracao: string }): DocResumo => ({ tipo: d.tipo, titulo: d.titulo, situacao: d.situacao, confianca: d.confianca, campos: [...new Set((JSON.parse(d.extracao) as { campo: string }[]).map((x) => x.campo))] });
 
 export async function carregarVisao(db: DbPrefeitura, hoje = new Date()): Promise<LinhaVisao[]> {
-  const [cs, aps, docs, fontes] = await Promise.all([carregarContratos(db, hoje), apontamentosLigados(db, hoje), db.documentoPublico.groupBy({ by: ['contratoId'], where: { situacao: 'lido', contratoId: { not: null } }, _count: { _all: true } }), frescorFontes(db)]);
+  const [cs, aps, docs, fontes] = await Promise.all([carregarContratos(db, hoje, { desde: await anoInicial(db) }), apontamentosLigados(db, hoje), db.documentoPublico.groupBy({ by: ['contratoId'], where: { situacao: 'lido', contratoId: { not: null } }, _count: { _all: true } }), frescorFontes(db)]);
   const lidos = new Map(docs.map((d) => [d.contratoId!, d._count._all])), atrasada = idadeDias(fontes.find((f) => f.chave === 'contratos')?.baixadoEm ?? null, hoje) > 2;
   const de = new Map<number, ApontamentoLigado[]>();
   for (const a of aps) if (a.contratoId && emAberto(a)) de.set(a.contratoId, [...(de.get(a.contratoId) ?? []), a]);
@@ -92,7 +97,7 @@ export async function carregarContrato(db: DbPrefeitura, id: number, hoje = new 
     db.semelhancaContrato.findMany({ where: { ultimaVezEm: await ultimaComparacao(db), OR: [{ contratoAId: id }, { contratoBId: id }] }, orderBy: { textoBp: 'desc' }, take: 20 }),
     apontamentosLigados(db, hoje), db.sancaoFornecedor.findMany({ where: { documento: c.fornecedorDoc } }), situacaoDados(db, hoje),
   ]);
-  const publicos = docs.filter((d) => d.fonte === 'pncp'), humanos = docs.filter((d) => d.fonte === 'verificacao');
+  const publicos = docs.filter((d) => d.fonte !== 'verificacao'), humanos = docs.filter((d) => d.fonte === 'verificacao');
   const divergencias = c.pncp ? divergenciasPncp(c, c.pncp, c.termos) : [];
   const verificacoes: { item: string; situacao: SituacaoDocumento | 'inexistente'; detalhe: string }[] = verificarDocumentos({ consultado: !!c.pncp?.detalhesLidosDe, possuiDocumento: c.possuiDocumento, docs: publicos.map(resumoDoc), termos: c.termos.length, direta: ehContratacaoDireta(c.modalidade) });
   // só uma pessoa, com o processo na mão, pode dizer que o documento não existe

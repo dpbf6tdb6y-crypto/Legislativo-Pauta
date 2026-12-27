@@ -53,7 +53,7 @@ export function classificarPar(a: ContratoComparavel, b: ContratoComparavel, tex
   return { a: Math.min(a.id, b.id), b: Math.max(a.id, b.id), textoBp: Math.round(texto * 10000), classificacao, sinais };
 }
 
-/** Todos os pares em que pelo menos um contrato está vigente. Índice por palavra: só compara quem tem palavra em comum. */
+/** Pares parecidos: todos os que têm um contrato vigente e, entre encerrados, os de possível sobreposição. Índice por palavra: só compara quem tem palavra em comum. */
 export function contratosSemelhantes(cs: ContratoComparavel[]): Par[] {
   const ps = cs.map((c) => palavras(c.objeto));
   const vs: Vetor[] = vetores(ps);
@@ -64,9 +64,9 @@ export function contratosSemelhantes(cs: ContratoComparavel[]): Par[] {
     const somas = new Map<number, number>();
     for (const [p, x] of vs[i]) for (const j of indice.get(p) ?? []) somas.set(j, (somas.get(j) ?? 0) + x * vs[j].get(p)!);
     for (const [j, s] of somas) {
-      if (!cs[i].vigente && !cs[j].vigente) continue;
       const par = classificarPar(cs[i], cs[j], Math.min(1, s));
-      if (par) out.push(par);
+      // entre dois encerrados, só interessa a possível sobreposição
+      if (par && (cs[i].vigente || cs[j].vigente || par.classificacao === 'sobreposicao')) out.push(par);
     }
     for (const p of vs[i].keys()) { const l = indice.get(p); if (l) l.push(i); else indice.set(p, [i]); }
   }

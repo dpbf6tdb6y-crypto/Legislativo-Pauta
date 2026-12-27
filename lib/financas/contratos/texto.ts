@@ -74,6 +74,7 @@ export function cosseno(a: Vetor, b: Vetor): number {
 }
 
 const CATEGORIAS: [RegExp, string][] = [
+  [/\b(PUBLICIDADE|PUBLICITARI[AO]S?|PROPAGANDA|AGENCIA DE COMUNICACAO|MARKETING)\b(?!.*\bSHOW\b)/, 'Publicidade e comunicação'],
   [/\b(LOCACAO|ALUGUEL)( \w+){0,3} IMOVE/, 'Locação de imóvel'],
   [/\b(OBRAS?|PAVIMENTACAO|CONSTRUCAO|REFORMA|ENGENHARIA|DRENAGEM|CONTENCAO)\b/, 'Obras e engenharia'],
   [/\b(MANUTENCAO|CONSERTO|REPARO)\b.*\b(VEICULO|FROTA|MAQUINAS PESADAS)/, 'Manutenção de veículos'],
@@ -101,3 +102,6 @@ export function unidadesCitadas(objeto: string): string[] {
   for (const m of n.matchAll(re)) out.add(`${m[1]}${m[2]}`.trim());
   return [...out];
 }
+
+/** Concessionária, banco e órgão público: contratar direto e sempre com o mesmo é o esperado. */
+export const ehPublicaOuConcessionaria = (n: string) => /\b(COPASA|CEMIG|CORREIOS|TELEGRAFOS|CAIXA ECONOMICA|BANCO DO BRASIL|SERPRO|SERVICO FEDERAL|IMPRENSA (OFICIAL|NACIONAL)|PRODEMGE|EMPRESA MUNICIPAL|MUNICIPIO|PREFEITURA|ESTADO DE|UNIAO|SEBRAE|SENAI|SENAC|SESC|SESI|EMATER|FUNDACAO HOSPITALAR|INTERMUNICIPAL|CONSORCIO (PUBLICO|DE SAUDE))\b/.test(normalizar(n));

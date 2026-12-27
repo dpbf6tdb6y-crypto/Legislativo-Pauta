@@ -4,7 +4,11 @@ export interface LimiteDispensa { de: string; obras: bigint; demais: bigint; peq
 
 // Lei 14.133/2021, art. 75, I (obras, serviços de engenharia e manutenção de veículos) e II (demais).
 // Valores lidos nos decretos no site do Planalto em 27/12/2026. O decreto vale até outro o revogar.
+// Antes de abril de 2021 valia a Lei 8.666/1993, art. 24, I e II: 10% do limite do convite, atualizado pelo Decreto 9.412/2018.
 export const LIMITES_DISPENSA: LimiteDispensa[] = [
+  { de: '2018-07-19', obras: 3_300_000n, demais: 1_760_000n, pequenasCompras: null, norma: 'Lei 8.666/1993, art. 24, I e II, e Decreto 9.412/2018', url: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/D9412.htm' },
+  { de: '2020-03-20', obras: 10_000_000n, demais: 5_000_000n, pequenasCompras: null, norma: 'Lei 14.065/2020, art. 1º, I (durante a calamidade de 2020)', url: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2020/lei/L14065.htm' },
+  { de: '2021-01-01', obras: 3_300_000n, demais: 1_760_000n, pequenasCompras: null, norma: 'Lei 8.666/1993, art. 24, I e II, e Decreto 9.412/2018', url: 'https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/decreto/D9412.htm' },
   { de: '2021-04-01', obras: 10_000_000n, demais: 5_000_000n, pequenasCompras: 1_000_000n, norma: 'Lei 14.133/2021, art. 75, I e II (valores originais)', url: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/L14133.htm' },
   { de: '2022-01-01', obras: 10_804_082n, demais: 5_402_041n, pequenasCompras: 1_080_408n, norma: 'Decreto 10.922/2021', url: 'https://www.planalto.gov.br/ccivil_03/_Ato2019-2022/2021/Decreto/D10922.htm' },
   { de: '2023-01-01', obras: 11_441_665n, demais: 5_720_833n, pequenasCompras: 1_144_166n, norma: 'Decreto 11.317/2022', url: 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2022/Decreto/D11317.htm' },
@@ -14,7 +18,7 @@ export const LIMITES_DISPENSA: LimiteDispensa[] = [
 ];
 const dia = (d: Date) => d.toISOString().slice(0, 10);
 
-/** O limite que valia na data. null = antes da Lei 14.133. `conferir` = a tabela pode não ter o decreto daquele ano. */
+/** O limite que valia na data. null = antes de 19/07/2018 (sem limite cadastrado). De 01/04/2021 a 30/12/2023 as duas leis valiam: usa o limite maior, o da lei nova. `conferir` = a tabela pode não ter o decreto daquele ano. */
 export function limiteDispensa(data: Date): (LimiteDispensa & { conferir: boolean }) | null {
   const l = [...LIMITES_DISPENSA].reverse().find((x) => x.de <= dia(data));
   if (!l) return null;
@@ -57,4 +61,5 @@ export function diasUteis(de: Date, ate: Date): number {
 }
 
 export const ehContratacaoDireta = (modalidade: string) => /DISPENSA|INEXIG/i.test(modalidade.normalize('NFD').replace(/[\u0300-\u036f]/g, ''));
+export const ehObra = (c: { categoria: string; tipo: string }) => c.categoria === 'Obras e engenharia' || /OBRAS/i.test(c.tipo);
 export const ehDispensa = (modalidade: string) => /DISPENSA/i.test(modalidade);

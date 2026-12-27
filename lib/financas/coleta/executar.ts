@@ -15,7 +15,9 @@ import { conferirListaContratos, conferirSomaReceita, conferirVolumeFolha } from
 import { executarRegras } from '@/lib/financas/regras/motor';
 import { atualizarSemelhancas, empenhoAntes, historicoEmpenho, prepararHistoricoContratos } from '@/lib/financas/contratos/processar';
 import { coletarFontesPublicas } from '@/lib/financas/contratos/coleta';
+import { coletarPaginasContratos } from '@/lib/financas/contratos/portal';
 import { chaveLigada } from '@/lib/financas/chaves';
+import { coletarAnteriores, retencoesDosContratos } from './anteriores';
 
 export interface OpcoesColeta {
   ano: number;
@@ -39,6 +41,10 @@ export interface OpcoesColeta {
   esperasAbrirMs?: number[];
   /** PNCP, sanções e documentos públicos (só com a chave coleta_fontes_publicas ligada) */
   fontesPublicas?: boolean;
+  /** páginas dos contratos no portal: itens, despesas e anexos (quantas por coleta) */
+  paginasContratos?: number;
+  /** exercícios anteriores, em pedaços: até que ano voltar e por quantos minutos por coleta */
+  anteriores?: { desde: number; minutos: number };
 }
 
 export function criarConector(pref: { id: string; conector: string; conectorConfig: string }): Conector {
@@ -430,6 +436,17 @@ async function coletarComTrava(
         return { lidos: fila.length, retido: total.toString() };
       });
 
+    // por último, para nunca atrasar o que é do dia. A falha aqui fica registrada na própria fonte e não derruba a coleta.
+    if (op.paginasContratos)
+      await passo('paginas dos contratos', () => coletarPaginasContratos(db, prefeituraId, con, coleta.id, { max: op.paginasContratos, log }));
+    if (op.anteriores) {
+      const ate = Date.now() + op.anteriores.minutos * 60_000;
+      await passo('exercicios anteriores', () => coletarAnteriores(db, con, { desde: op.anteriores!.desde, ate, log, gravar: (e) => gravarEmpenho(db, prefeituraId, e, coleta.id, true) }));
+      await passo('descontos dos contratos', async () => {
+        await ligarContratosEmpenhos(db, prefeituraId);
+        return retencoesDosContratos(db, prefeituraId, con, { ate, log });
+      });
+    }
   } finally {
     await con.fechar();
   }

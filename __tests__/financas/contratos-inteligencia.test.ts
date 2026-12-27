@@ -64,7 +64,7 @@ describe('regras com data', () => {
     const v = (dia: string) => limiteDispensa(d(dia))?.demais;
     expect(v('2022-06-01')).not.toBe(v('2024-06-01'));
     expect(v('2024-12-31')).not.toBe(v('2025-01-02'));
-    expect(limiteDispensa(d('2019-01-01'))).toBeNull();
+    expect(limiteDispensa(d('2017-01-01'))).toBeNull();
   });
   it('contrato antigo segue a lei antiga e não vira Lei 14.133', () => {
     expect(regimeJuridico({ assinatura: d('2020-05-01') }).regime).toBe('Lei 8.666/1993');

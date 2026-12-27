@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { nivelConfianca } from '@/lib/financas/contratos/texto';
+import { FORMA } from '@/lib/compliance/faixas';
 import { pode } from '@/lib/financas/perfis';
 import { REGRAS } from '@/lib/financas/regras/motor';
 import { ROTULO_FASE, type Fase } from '@/lib/problemas/modelo';
-import { apontamentosLigados, emAberto, situacaoDados } from '@/lib/financas/contratos/consultas';
+import { apontamentosLigados, emAberto, REGRAS_FINANCEIRAS as FINANCEIRAS, situacaoDados } from '@/lib/financas/contratos/consultas';
 import { carregarContratos } from '@/lib/financas/contratos/dados';
-import { AbasContratos, BASE, dia, Evidencias, exigirInteligencia, montarHref, Paginas, PeDados, Selo } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
+import { AbasContratos, BASE, dia, Evidencias, exigirInteligencia, LegendaSemaforo, montarHref, Paginas, PeDados, Selo } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
 import FormFiltros from '@/app/dashboard/fazenda/_componentes/FormFiltros';
 
 const TAM = 40;
-const FINANCEIRAS = ['IC01', 'IC02', 'IC03', 'IC12', 'IC16', 'O3', 'C4'];
 type P = { gravidade?: string; risco?: string; secretaria?: string; fornecedor?: string; fase?: string; grupo?: string; pg?: string };
 
 export default async function Auditoria({ searchParams: f }: { searchParams: P }) {
@@ -31,8 +31,9 @@ export default async function Auditoria({ searchParams: f }: { searchParams: P }
       <p className="text-sm text-slate-600">Cada linha é um indício para conferência humana, não uma irregularidade. O andamento é o mesmo da Auditoria interna, e só o controlador confirma o encerramento.</p>
       {propostas > 0 && <p className="cartao text-sm">{propostas} regra(s) de contratos ainda não aprovadas: elas não geram apontamento. {pode(s.perfil, 'regras_aprovar') && <Link className="text-emerald-700 hover:underline" href="/dashboard/fazenda/regras">Revisar as regras</Link>}</p>}
       <div className="flex flex-wrap gap-2">
-        {([[undefined, 'Todas'], ['grave', 'Graves'], ['atencao', 'Atenção']] as const).map(([k, r]) => <Link key={r} href={montarHref(f, { gravidade: k, pg: undefined })} className={f.gravidade === k ? 'btn' : 'btn-sec'}>{r} ({base.filter((a) => !k || a.gravidade === k).length})</Link>)}
+        {([[undefined, 'Todas'], ['grave', 'Graves'], ['atencao', 'Atenção']] as const).map(([k, r]) => <Link key={r} href={montarHref(f, { gravidade: k, pg: undefined })} className={f.gravidade === k ? 'btn' : 'btn-sec'}>{k && <span aria-hidden="true" className={f.gravidade === k ? '' : k === 'grave' ? 'text-red-600' : 'text-orange-500'}>{FORMA[k]} </span>}{r} ({base.filter((a) => !k || a.gravidade === k).length})</Link>)}
       </div>
+      <LegendaSemaforo />
       <FormFiltros><div className="cartao flex flex-wrap items-end gap-2">
         {f.gravidade && <input type="hidden" name="gravidade" value={f.gravidade} />}{f.grupo && <input type="hidden" name="grupo" value={f.grupo} />}
         <label className="text-xs">Tipo de risco<select name="risco" defaultValue={f.risco ?? ''} className="campo block py-1 max-w-[18rem]"><option value="">Todos</option>{op(aps.map((a) => a.regraCodigo)).map((k) => <option key={k} value={k}>{k} · {REGRAS.find((r) => r.codigo === k)?.titulo}</option>)}</select></label>

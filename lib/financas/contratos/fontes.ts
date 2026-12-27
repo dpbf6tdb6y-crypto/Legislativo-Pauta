@@ -41,3 +41,5 @@ export function alcancaMunicipio(s: Sancao, municipio = 'NOVA LIMA'): 'sim' | 'n
   if (/ESFERA|NO ORGAO|ORGAO SANCIONADOR|NOS LIMITES/.test(abr)) return 'nao';
   return 'conferir';
 }
+
+export const CNPJ_MUNICIPIO: Record<string, string> = { 'nova-lima': '22934889000117' }; // conferido na Receita (BrasilAPI) em 27/12/2026

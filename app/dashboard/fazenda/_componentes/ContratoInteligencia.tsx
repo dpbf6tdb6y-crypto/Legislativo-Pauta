@@ -23,6 +23,7 @@ export default async function ContratoInteligencia({ db, id, perfil }: { db: DbP
   const { c, dados } = x, r = c.conc, t = valorPorTermos(c.valorInicial, c.termos), decide = pode(perfil, 'apontamentos_classificar');
   const incertos = c.empenhos.filter((e) => e.certeza !== 'alta'), certos = c.empenhos.filter((e) => e.certeza === 'alta');
   const outros = new Map((await db.contrato.findMany({ where: { id: { in: x.pares.map((p) => (p.contratoAId === id ? p.contratoBId : p.contratoAId)) } }, select: { id: true, numero: true, ano: true, fornecedorNome: true } })).map((o) => [o.id, o]));
+  const itensPortal = await db.itemContrato.findMany({ where: { contratoId: id }, orderBy: { totalAtual: 'desc' }, take: 100 });
   const itens = c.pncp?.numeroCompra ? await db.itemContratacao.findMany({ where: { numeroCompra: c.pncp.numeroCompra, OR: [{ fornecedorDoc: c.fornecedorDoc }, { fornecedorDoc: '' }] }, orderBy: { item: 'asc' }, take: 100 }) : [];
   const linha = (rotulo: string, s: Somas) => <tr key={rotulo}><td>{rotulo}</td><td className="n">{s.empenhos}</td><td className="n">{brl(s.empenhadoBruto)}</td><td className="n">{brl(s.anulado)}</td><td className="n">{brl(s.empenhado)}</td><td className="n">{brl(s.liquidado)}</td><td className="n">{brl(s.pagoLiquido)}</td><td className="n">{brl(s.retido)}</td><td className="n"><b>{brl(s.pago)}</b></td></tr>;
   const Vinculo = ({ emp, conf }: { emp: (typeof c.empenhos)[number]; conf: boolean }) => (
@@ -37,7 +38,7 @@ export default async function ContratoInteligencia({ db, id, perfil }: { db: DbP
       <section className="cartao overflow-x-auto">
         <div className="flex flex-wrap items-center gap-2 mb-2"><h2 className="font-semibold mr-auto">Conciliação financeira</h2><SeloVinculo s={r.situacao} /><SeloQualidade q={x.qualidade} /></div>
         <div className="grid gap-3 grid-cols-2 md:grid-cols-4 text-sm mb-3">
-          <div><div className="text-xs text-slate-500">Valor original</div>{brl(c.valorInicial)}</div><div><div className="text-xs text-slate-500">Valor atualizado (portal)</div>{brl(c.valorAtual)}</div>
+          <div><div className="text-xs text-slate-500">Valor original</div>{brl(c.valorInicial)}</div><div><div className="text-xs text-slate-500">Valor atualizado</div>{brl(c.valorAtual)}<div className="text-xs text-slate-500">{c.valorPelosItens ? 'soma dos itens na página do contrato' : 'valor da lista do portal'}</div></div>
           <div><div className="text-xs text-slate-500">Saldo contratual estimado</div>{r.situacao === 'confirmada' && r.saldoContratual !== null ? brl(r.saldoContratual) : 'não calculado'}</div>
           <div><div className="text-xs text-slate-500">Saldo de empenhos / a pagar</div>{r.situacao === 'confirmada' ? `${brl(r.saldoEmpenhos)} / ${brl(r.pendentePagamento)}` : 'não calculado'}</div>
         </div>
@@ -69,6 +70,9 @@ export default async function ContratoInteligencia({ db, id, perfil }: { db: DbP
             {d.conferidoPor ? <p className="text-xs">Leitura conferida por {d.conferidoPor}</p> : decide && d.situacao === 'lido' && <form action={conferirDocumento}><input type="hidden" name="id" value={d.id} /><button className="btn-sec !text-xs">Marcar leitura como conferida</button></form>}
           </li>); })}</ul>}
       </section>
+
+      {itensPortal.length > 0 && <section className="cartao overflow-x-auto"><h2 className="font-semibold">Itens do contrato no portal: antes e agora</h2>
+        <table className="tabela !text-xs"><thead><tr><th>Item</th><th className="n">Quantidade inicial</th><th className="n">Quantidade atual</th><th className="n">Preço inicial</th><th className="n">Preço atual</th><th className="n">Total inicial</th><th className="n">Total atual</th></tr></thead><tbody>{itensPortal.map((i) => <tr key={i.id}><td>{i.descricao.slice(0, 240)}</td><td className="n">{i.qtdAnterior}</td><td className="n">{i.qtdAtual}</td><td className="n">{i.unitarioAnterior}</td><td className="n">{i.unitarioAtual}</td><td className="n">{brl(i.totalAnterior)}</td><td className="n">{i.totalAtual > i.totalAnterior ? <b>{brl(i.totalAtual)}</b> : brl(i.totalAtual)}</td></tr>)}</tbody></table></section>}
 
       {itens.length > 0 && <section className="cartao overflow-x-auto"><h2 className="font-semibold">Itens, quantidades e preços (PNCP)</h2><table className="tabela !text-xs"><thead><tr><th>Item</th><th>Descrição</th><th className="n">Quantidade</th><th>Unidade</th><th className="n">Valor unitário</th></tr></thead><tbody>{itens.map((i) => <tr key={i.id}><td>{i.item}</td><td>{i.descricao.slice(0, 240)}</td><td className="n">{i.quantidade}</td><td>{i.unidade}</td><td className="n">R$ {i.valorUnitario}</td></tr>)}</tbody></table></section>}
 
