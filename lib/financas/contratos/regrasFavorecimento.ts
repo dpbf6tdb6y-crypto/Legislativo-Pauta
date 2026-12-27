@@ -85,7 +85,7 @@ export const REGRAS_FAVORECIMENTO: DefRegra[] = [
         out.push({
           chaveUnica: `IC18:${doc}`, entidade: 'contrato', entidadeId: String(melhor.at(-1)!.id), confianca: 'alta',
           resumo: `${melhor[0].fornecedorNome}: ${processos} contratações diretas entre ${data(melhor[0].assinatura)} e ${data(melhor.at(-1)!.assinatura)}, somando ${brl(v)}`, valorEncontrado: `${processos} processos, ${brl(v)}`,
-          evidencias: melhor.slice(0, 20).map(linha), limitacoes: 'O portal não publica a justificativa da escolha nem as cotações. Conferir a razão da escolha e a pesquisa de preços em cada processo.',
+          evidencias: [ev('Todo o período analisado', `${new Set(ord.map(processoDe)).size} contratações diretas, somando ${brl(soma(ord, (c) => c.valorAtual))}`), ...melhor.slice(0, 20).map(linha)], limitacoes: 'O portal não publica a justificativa da escolha nem as cotações. Conferir a razão da escolha e a pesquisa de preços em cada processo.',
         });
       }
       return out;

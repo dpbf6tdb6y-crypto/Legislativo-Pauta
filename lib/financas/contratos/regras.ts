@@ -96,9 +96,9 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC03', versao: 1, gravidade: 'grave', titulo: 'Alteração de valor acima do percentual legal',
     baseLegal: 'Lei 14.133/2021, arts. 125 e 126; Lei 8.666/1993, art. 65, §§ 1º e 2º (contratos antigos)', fonteJuridica: LEI, vigenteDesde: '1993-06-22',
-    descricao: 'Com termos publicados no PNCP, soma só acréscimos e supressões e compara com o valor inicial (25%; 50% para acréscimo em reforma). Sem termos com valor, usa a soma dos itens da página do contrato no portal, que mostra o que foi acrescido: desconta antes a renovação do prazo, que repete o valor do ano.',
+    descricao: 'Com termos publicados no PNCP, soma só acréscimos e supressões e compara com o valor inicial (25%; 50% para acréscimo em reforma). Sem termos com valor, usa a soma dos itens da página do contrato no portal, que mostra o que foi acrescido: compara o valor por período, porque a renovação repete o valor do ano, e só trata como grave o que passa do limite mais uma folga para reajustes (P pontos).',
     condicoes: 'Valor inicial informado. Acréscimos e supressões são calculados em separado, sem compensar um com o outro.', dadosNecessarios: 'Valor inicial, valor atual e termos.', excecoes: 'Reajuste, repactuação, revisão e prorrogação não entram no limite; supressão por acordo entre as partes; a base correta é o valor inicial atualizado.',
-    parametrosPadrao: { pct: 25, pctReforma: 50 },
+    parametrosPadrao: { pct: 25, pctReforma: 50, reajustePontos: 15 },
     async avaliar(db, p) {
       const out: Achado[] = [];
       // Nova Lima costuma publicar o aditivo como arquivo do contrato, sem preencher o termo com os valores
@@ -116,13 +116,13 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
         const bpMais = (mais * 10000n) / c.valorInicial, bpMenos = (menos * 10000n) / c.valorInicial;
         if (bpMais <= lim && bpMenos <= limSup) continue;
         const bp = bpMais > lim ? bpMais : bpMenos;
-        // renovar por mais um ano repete o valor do ano: desconta isso antes de falar em acréscimo
-        const vezes = vezesDoPrazo(c), semRenovacao = comTermos ? bp : ((c.valorAtual * 100n - c.valorInicial * BigInt(Math.round(vezes * 100))) * 100n) / c.valorInicial;
-        const forte = comTermos || semRenovacao > lim;
+        // renovar por mais um ano repete o valor do ano, e o reajuste também entra na soma do portal: só é grave o que passa disso
+        const vezes = vezesDoPrazo(c), semRenovacao = comTermos ? bp : (c.valorAtual * 1_000_000n) / (c.valorInicial * BigInt(Math.round(vezes * 100))) - 10_000n;
+        const forte = comTermos || semRenovacao > lim + BigInt(Math.round(Number(p.reajustePontos ?? 15) * 100));
         out.push(doContrato(c, 'IC03', {
           resumo: `${nome(c)}: ${bpMais > lim ? 'acréscimo' : 'supressão'} de ${pctBp(bp)} sobre o valor inicial de ${brl(c.valorInicial)}`, valorEncontrado: pctBp(bp), confianca: forte && (obra || comTermos) ? 'media' : 'baixa', gravidade: forte ? undefined : 'atencao',
-          evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual), c.valorPelosItens ? 'itens da página do contrato no portal' : PORTAL), ...(c.valorPelosItens ? [ev('Valor que a lista do portal mostra', brl(c.valorCadastro))] : []), ...(!comTermos && vezes > 1 ? [ev('Prazo', `${vezes.toFixed(1).replace('.', ',')} vezes o original: a renovação explica parte do aumento; ${semRenovacao > 0n ? `sem ela, sobram ${pctBp(semRenovacao)}` : 'descontada, não sobra acréscimo'}`, 'cálculo pela vigência')] : []), ...(comTermos ? c.termos.map((x) => ev(`Termo ${x.numero}`, `${x.tipo}: ${x.valorAcrescido === null ? 'valor não informado' : brl(x.valorAcrescido)}`, PNCP)) : [ev('Termos', arqs.length ? `${arqs.length} arquivo(s) publicado(s), sem valores preenchidos: ${arqs.map((a) => a.titulo || a.tipo).join('; ')}` : 'nenhum termo publicado encontrado', PNCP)])],
-          limitacoes: comTermos ? 'A lei usa o valor inicial atualizado, que não é publicado.' : `Sem o valor de cada termo não dá para separar acréscimo de reajuste, revisão ou prorrogação.${bp > 100_000n ? ' Aumento de mais de 10 vezes: pode ser erro de digitação no portal.' : ''}`,
+          evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual), c.valorPelosItens ? 'itens da página do contrato no portal' : PORTAL), ...(c.valorPelosItens ? [ev('Valor que a lista do portal mostra', brl(c.valorCadastro))] : []), ...(!comTermos && vezes > 1 ? [ev('Prazo', `${vezes.toFixed(1).replace('.', ',')} vezes o original: ${semRenovacao > 0n ? `por período, o valor subiu ${pctBp(semRenovacao)}` : 'por período, o valor não subiu'}`, 'cálculo pela vigência')] : []), ...(comTermos ? c.termos.map((x) => ev(`Termo ${x.numero}`, `${x.tipo}: ${x.valorAcrescido === null ? 'valor não informado' : brl(x.valorAcrescido)}`, PNCP)) : [ev('Termos', arqs.length ? `${arqs.length} arquivo(s) publicado(s), sem valores preenchidos: ${arqs.map((a) => a.titulo || a.tipo).join('; ')}` : 'nenhum termo publicado encontrado', PNCP)])],
+          limitacoes: comTermos ? 'A lei usa o valor inicial atualizado, que não é publicado.' : `A soma do portal mistura acréscimo, reajuste, repactuação e renovação. Ler os termos antes de concluir: só o acréscimo tem limite.${bp > 100_000n ? ' Aumento de mais de 10 vezes: pode ser erro de digitação ou valor que depende de resultado (honorários de êxito, por exemplo).' : ''}`,
         }));
       }
       return out;
