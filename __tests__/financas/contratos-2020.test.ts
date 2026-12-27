@@ -7,7 +7,7 @@ import { pelaDespesaDoContrato } from '@/lib/financas/coleta/ligacoes';
 import { valorAtualizado } from '@/lib/financas/contratos/dados';
 import { limiteDispensa } from '@/lib/financas/contratos/legal';
 import { vezesDoPrazo } from '@/lib/financas/contratos/regras';
-import { adiantamento, citaAtaExterna, falaDePublicidade } from '@/lib/financas/contratos/regrasFavorecimento';
+import { adiantamento, citaAtaExterna, falaDePublicidade, pagoSemCobertura } from '@/lib/financas/contratos/regrasFavorecimento';
 import { categoria, ehPublicaOuConcessionaria } from '@/lib/financas/contratos/texto';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -95,4 +95,15 @@ describe('cadastro do CNPJ', () => {
     expect(JSON.parse(lerEmpresa(j, '11111111000111').socios)[0]).toMatchObject({ nome: 'PESSOA TESTE', documento: '***111222**' });
     expect(() => lerEmpresa(j, '22222222000122')).toThrow(/outra empresa/);
   });
+});
+
+describe('serviço pago sem cobertura contratual', () => {
+  it.each([
+    ['HORAS EXCEDENTES DO CONTRATO 1/2020 NÃO ADITADAS. INDENIZAÇÃO À EMPRESA TESTE', true],
+    ['INDEMNIZAÇÃO DE LOCAÇÃO DO IMÓVEL', true],
+    ['AVALIAÇÕES DE SETEMBRO (EMPENHO A POSTERIORI AUTORIZADO)', true],
+    ['INDENIZAÇÃO JUDICIAL DECORRENTE DE DESAPROPRIAÇÃO', false],
+    ['SUBSÍDIO TARIFÁRIO INDENIZATÓRIO CONFORME LEI', false],
+    ['SERVIÇO DE LIMPEZA DE JANEIRO', false],
+  ])('%s', (t, esperado) => expect(pagoSemCobertura(t)).toBe(esperado));
 });

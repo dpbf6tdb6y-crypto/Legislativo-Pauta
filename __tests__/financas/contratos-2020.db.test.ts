@@ -86,16 +86,19 @@ describe('sinais de favorecimento', () => {
     await db.liquidacao.create({ data: { prefeituraId: P, empenhoId: e.id, idOrigem: ++seq, numero: '1', data: d('2021-05-10'), valor: 50_00n } });
     await gravarEmpenho(++seq, { credorDoc: '44444444000144', credorNome: 'ENTIDADE TESTE', contaDespesa: '335043', descricao: 'REPASSE MENSAL', valor: 90_000_00n });
     await gravarEmpenho(++seq, { credorDoc: '55555555000155', credorNome: 'ENTIDADE COM TERMO', contaDespesa: '335043', descricao: 'REPASSE TERMO DE FOMENTO 1/2021', valor: 90_000_00n });
+    await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR SERVIÇO PRESTADO SEM CONTRATO', valor: 9_000_00n });
+    await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR DESAPROPRIAÇÃO', valor: 9_000_00n });
     expect((await achados('IC18')).map((a) => a.chaveUnica)).toEqual([`IC18:${doc}`]);
     expect((await achados('IC19')).map((a) => a.valorEncontrado)).toEqual(['40 dias']);
     expect((await achados('IC25')).map((a) => a.entidadeId)).toEqual([String(c.id)]);
     expect((await achados('IC24')).map((a) => a.resumo).join()).toMatch(/^ENTIDADE TESTE/);
+    expect((await achados('IC26')).length).toBe(1);
   });
   it('nenhuma delas gera apontamento antes de aprovada', async () => {
     await executarRegras(P);
     expect(await db.apontamento.count({ where: { regraCodigo: { startsWith: 'IC' } } })).toBe(0);
     const novas = REGRAS.filter((r) => /^IC(1[7-9]|2\d)$/.test(r.codigo));
-    expect(novas).toHaveLength(9);
+    expect(novas).toHaveLength(10);
     for (const r of novas) expect(r.baseLegal && r.descricao && r.excecoes && r.dadosNecessarios).toBeTruthy();
   });
 });

@@ -25,6 +25,13 @@ export const falaDePublicidade = (t: string) => /\b(PUBLICIDADE|PUBLICITARI[AO]S
 export const citaAtaExterna = (t: string) => /\b(ADESAO (A|AS|DA|DE) (ATA|REGISTRO)|ADESAO ARP|CARONA|ATA DE OUTRO ORGAO)\b/.test(normalizar(t));
 const citaInstrumento = (t: string) => /\b(TERMO DE (COLABORACAO|FOMENTO|CONVENIO|PARCERIA|COOPERACAO)|TERMO (COLABORACAO|FOMENTO)|CONVENIO|ACORDO DE COOPERACAO|CONTRATO|PARCERIA|CHAMAMENTO|LEI (MUNICIPAL )?N?O? ?\d|RESOLUCAO|EMENDA)\b/.test(normalizar(t));
 
+/** O histórico do empenho diz que o serviço foi prestado antes do empenho ou sem cobertura contratual. */
+export const pagoSemCobertura = (t: string) => {
+  const n = normalizar(t);
+  if (/\b(A POSTERIORI|POSTERIORI)\b|(NAO FOI SOLICITADO|SEM) EMPENHO PREVIO/.test(n)) return true;
+  return /\bINDEM?NIZACAO\b/.test(n) && !/DESAPROPRIA|JUDICIAL|TRABALHISTA|RESCIS|SEGURO|COMODATO|SUBSIDIO|REPARACAO D/.test(n);
+};
+
 /** Maior distância, em pontos percentuais, entre o que já foi pago e o prazo já decorrido. */
 export function adiantamento(c: { inicio: Date | null; fim: Date | null; valorAtual: bigint }, pags: { data: Date; valor: bigint }[]) {
   if (!c.inicio || !c.fim || c.valorAtual <= 0n || c.fim <= c.inicio) return null;
@@ -241,6 +248,22 @@ export const REGRAS_FAVORECIMENTO: DefRegra[] = [
           limitacoes: 'A data de assinatura do portal pode estar errada ou ser a de um termo posterior.',
         })];
       });
+    },
+  },
+  {
+    codigo: 'IC26', versao: 1, gravidade: 'grave', titulo: 'Serviço pago por indenização ou com empenho feito depois',
+    baseLegal: 'Lei 4.320/1964, art. 60; Lei 14.133/2021, arts. 95, § 2º, e 149; Lei 8.666/1993, art. 59, parágrafo único', fonteJuridica: 'https://www.planalto.gov.br/ccivil_03/leis/l4320.htm', vigenteDesde: '1964-05-05',
+    descricao: 'Aponta empenho a empresa cujo próprio histórico fala em indenização por serviço prestado, em empenho a posteriori ou em falta de empenho prévio.', condicoes: 'Credor pessoa jurídica e valor acima do mínimo.', dadosNecessarios: 'Histórico do empenho.', excecoes: 'Desapropriação, decisão judicial, indenização trabalhista, seguro e subsídio previsto em lei ficam de fora.',
+    parametrosPadrao: { valorMinimoReais: 5000 },
+    async avaliar(db, p) {
+      const min = BigInt(Math.round(Number(p.valorMinimoReais ?? 5000) * 100));
+      const es = await db.empenho.findMany({ where: { ano: { gte: await anoInicial(db) }, OR: ['indeniza', 'indemniza', 'posteriori', 'empenho prévio', 'empenho previo'].map((t) => ({ descricao: { contains: t, mode: 'insensitive' as const } })) }, select: { id: true, numero: true, data: true, credorDoc: true, credorNome: true, descricao: true, valor: true, anulado: true } });
+      return es.filter((e) => empresa({ fornecedorDoc: e.credorDoc }) && e.valor - e.anulado >= min && pagoSemCobertura(e.descricao)).map((e) => ({
+        chaveUnica: `IC26:${e.id}`, entidade: 'empenho' as const, entidadeId: String(e.id), confianca: 'media' as const,
+        resumo: `${e.credorNome}: empenho ${e.numero}, de ${brl(e.valor - e.anulado)}, pode indicar serviço prestado sem contrato vigente ou sem empenho prévio`, valorEncontrado: brl(e.valor - e.anulado),
+        evidencias: [ev('Empenho', `${e.numero}, de ${data(e.data)}`), ev('Histórico publicado', e.descricao.slice(0, 500))],
+        limitacoes: 'A indenização pode ser devida a quem prestou o serviço de boa-fé. Conferir o parecer jurídico, a prova da execução, o preço e a apuração de responsabilidade no processo.',
+      }));
     },
   },
 ];
