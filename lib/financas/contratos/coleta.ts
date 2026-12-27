@@ -6,6 +6,7 @@ import { contratosPncp, documentosCompra, documentosContrato, documentosTermo, i
 import { lerPublico, type OpcoesHttp } from '@/lib/financas/conectores/publico';
 import { extrairCampos, lerPdf } from './documentos';
 import { emLotes } from './dados';
+import { docVisivel } from './texto';
 import { diferencas, registrarMudancas, type Mudanca } from './historico';
 
 export const CNPJ_MUNICIPIO: Record<string, string> = { 'nova-lima': '22934889000117' }; // conferido na Receita (BrasilAPI) em 27/12/2026
@@ -25,6 +26,7 @@ export function numeroContrato(numero: string, ano: number): string {
   return n ? `${n[1]}/${ano}` : '';
 }
 
+const mesmoDia = (a: Date | null, b: Date | null) => !!a && !!b && a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10); // o portal grava ao meio-dia
 type Portal = { id: number; numero: string; ano: number; fornecedorDoc: string; valorInicial: bigint; assinatura: Date | null };
 type DoPncp = { numero: string; ano: number; fornecedorDoc: string; valorInicial: bigint; assinatura: Date | null };
 /** O mesmo contrato nas duas fontes? Exige CNPJ e mais uma prova; na dúvida, não relaciona. */
@@ -32,7 +34,7 @@ export function relacionar(p: DoPncp, doFornecedor: Portal[]): { contratoId: num
   const n = numeroContrato(p.numero, p.ano);
   const porNumero = n ? doFornecedor.filter((c) => `${Number(c.numero)}/${c.ano}` === n) : [];
   if (porNumero.length === 1) return { contratoId: porNumero[0].id, motivo: `CNPJ e número ${n} iguais` };
-  const mesmo = p.assinatura && p.valorInicial > 0n ? doFornecedor.filter((c) => c.valorInicial === p.valorInicial && c.assinatura?.getTime() === p.assinatura!.getTime()) : [];
+  const mesmo = p.assinatura && p.valorInicial > 0n ? doFornecedor.filter((c) => c.valorInicial === p.valorInicial && mesmoDia(c.assinatura, p.assinatura)) : [];
   if (!porNumero.length && mesmo.length === 1) return { contratoId: mesmo[0].id, motivo: 'CNPJ, valor inicial e data de assinatura iguais' };
   return { contratoId: null, motivo: !doFornecedor.length ? 'nenhum contrato deste fornecedor no portal' : porNumero.length > 1 || mesmo.length > 1 ? 'mais de um contrato possível' : 'número não localizado no portal para este fornecedor' };
 }
@@ -77,7 +79,8 @@ async function gravarContratos(db: DbPrefeitura, prefeituraId: string, lista: Co
 export async function relacionarPncp(db: DbPrefeitura) {
   const [ps, cs] = await Promise.all([db.contratoPncp.findMany(), db.contrato.findMany({ select: { id: true, numero: true, ano: true, fornecedorDoc: true, valorInicial: true, assinatura: true } })]);
   const porDoc = new Map<string, Portal[]>();
-  for (const c of cs) if (c.fornecedorDoc) porDoc.set(c.fornecedorDoc, [...(porDoc.get(c.fornecedorDoc) ?? []), c]);
+  // o CPF do PNCP é guardado mascarado: a comparação de pessoa física usa a mesma máscara, e ainda exige número ou valor e data
+  for (const c of cs) if (c.fornecedorDoc) { const k = docVisivel(c.fornecedorDoc); porDoc.set(k, [...(porDoc.get(k) ?? []), c]); }
   // empenho publicado como contrato não disputa o lugar do contrato
   const r = ps.map((p) => ({ p, ...(/EMPENHO/i.test(p.tipo) ? { contratoId: null, motivo: 'publicado no PNCP como empenho' } : relacionar(p, porDoc.get(p.fornecedorDoc) ?? [])) }));
   const usos = new Map<number, number>();
@@ -144,7 +147,7 @@ async function detalhes(db: DbPrefeitura, prefeituraId: string, op: OpcoesFontes
 
 async function documentos(db: DbPrefeitura, op: OpcoesFontes) {
   const pend = await db.documentoPublico.findMany({ where: { situacao: { in: ['listado', 'falha'] }, tentativas: { lt: 3 }, fonte: 'pncp' }, orderBy: [{ tentativas: 'asc' }, { contratoId: { sort: 'desc', nulls: 'last' } }, { id: 'asc' }], select: { id: true, url: true, tentativas: true } });
-  const vez = pend.slice(0, op.maxDocumentos ?? 60);
+  const vez = pend.slice(0, op.maxDocumentos ?? 100);
   let lidos = 0, semTexto = 0, falhas = 0;
   for (const d of vez) {
     try {

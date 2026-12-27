@@ -88,3 +88,8 @@ export async function fonteLida(db: DbPrefeitura, fonte: keyof typeof FONTES_NOV
   const f = await db.fonteColeta.findFirst({ where: { fonte } });
   return f?.ultimoSucesso ?? null;
 }
+
+/** Data da última comparação de contratos. Par com data anterior deixou de aparecer: fica no banco, mas não conta nas telas nem nas regras. */
+export async function ultimaComparacao(db: DbPrefeitura): Promise<Date> {
+  return (await db.semelhancaContrato.aggregate({ _max: { ultimaVezEm: true } }))._max.ultimaVezEm ?? new Date(0);
+}

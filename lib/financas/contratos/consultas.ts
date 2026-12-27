@@ -4,7 +4,7 @@ import { frescorFontes, idadeDias } from '@/lib/financas/coleta/frescor';
 import { diasAte } from '@/lib/financas/painel/contratos';
 import { lerProblemas } from '@/lib/compliance/problemas';
 import { ehContratacaoDireta } from './legal';
-import { carregarContratos, emLotes, FONTES_NOVAS, type ContratoCompleto } from './dados';
+import { carregarContratos, emLotes, FONTES_NOVAS, ultimaComparacao, type ContratoCompleto } from './dados';
 import { NAO_CONFIRMADA } from './conciliacao';
 import { divergenciasPncp } from './fontes';
 import { qualidadeContrato, verificarDocumentos, type DocResumo, type Qualidade, type SituacaoDocumento } from './qualidade';
@@ -89,7 +89,7 @@ export async function carregarContrato(db: DbPrefeitura, id: number, hoje = new 
   const [docs, historico, pares, aps, sancoes, dados] = await Promise.all([
     db.documentoPublico.findMany({ where: { contratoId: id }, orderBy: { publicadoEm: 'asc' }, select: { id: true, fonte: true, url: true, titulo: true, tipo: true, situacao: true, erro: true, publicadoEm: true, baixadoEm: true, sha256: true, metodo: true, confianca: true, extracao: true, conferidoPor: true, conferidoEm: true } }),
     db.alteracaoRegistro.findMany({ where: { contratoId: id }, orderBy: { id: 'desc' }, take: 100 }),
-    db.semelhancaContrato.findMany({ where: { OR: [{ contratoAId: id }, { contratoBId: id }] }, orderBy: { textoBp: 'desc' }, take: 20 }),
+    db.semelhancaContrato.findMany({ where: { ultimaVezEm: await ultimaComparacao(db), OR: [{ contratoAId: id }, { contratoBId: id }] }, orderBy: { textoBp: 'desc' }, take: 20 }),
     apontamentosLigados(db, hoje), db.sancaoFornecedor.findMany({ where: { documento: c.fornecedorDoc } }), situacaoDados(db, hoje),
   ]);
   const publicos = docs.filter((d) => d.fonte === 'pncp'), humanos = docs.filter((d) => d.fonte === 'verificacao');
@@ -103,7 +103,7 @@ export async function carregarContrato(db: DbPrefeitura, id: number, hoje = new 
   };
 }
 
-export interface Fornecedor { doc: string; nome: string; contratos: ContratoCompleto[]; vigentes: number; contratado: bigint; atualizado: bigint; empenhado: bigint; liquidado: bigint; pago: bigint; secretarias: string[]; termos: number; alertas: number }
+export interface Fornecedor { doc: string; nome: string; contratos: ContratoCompleto[]; vigentes: number; contratado: bigint; atualizado: bigint; empenhado: bigint; liquidado: bigint; pago: bigint; comVinculo: boolean; secretarias: string[]; termos: number; alertas: number }
 export function porFornecedor(ls: LinhaVisao[]): Fornecedor[] {
   const g = new Map<string, LinhaVisao[]>();
   for (const l of ls) { const k = l.c.fornecedorDoc || `sem:${l.c.fornecedorNome}`; const x = g.get(k); if (x) x.push(l); else g.set(k, [l]); }
@@ -111,7 +111,7 @@ export function porFornecedor(ls: LinhaVisao[]): Fornecedor[] {
     const conf = (x: 'empenhado' | 'liquidado' | 'pago') => somaDe(l, (y) => y.c.conc.confirmado[x]);
     return {
       doc: k.startsWith('sem:') ? '' : k, nome: l.at(-1)!.c.fornecedorNome, contratos: l.map((x) => x.c), vigentes: l.filter((x) => x.c.vigente).length, contratado: somaDe(l, (x) => x.c.valorInicial), atualizado: somaDe(l, (x) => x.c.valorAtual),
-      empenhado: conf('empenhado'), liquidado: conf('liquidado'), pago: conf('pago'), secretarias: [...new Set(l.map((x) => x.c.secretaria).filter((x): x is string => !!x))].sort(), termos: l.reduce((s, x) => s + x.c.termos.length, 0), alertas: l.reduce((s, x) => s + x.aps.length, 0),
+      comVinculo: l.some((x) => x.c.conc.situacao === 'confirmada'), empenhado: conf('empenhado'), liquidado: conf('liquidado'), pago: conf('pago'), secretarias: [...new Set(l.map((x) => x.c.secretaria).filter((x): x is string => !!x))].sort(), termos: l.reduce((s, x) => s + x.c.termos.length, 0), alertas: l.reduce((s, x) => s + x.aps.length, 0),
     };
   }).sort((a, b) => (b.atualizado > a.atualizado ? 1 : b.atualizado < a.atualizado ? -1 : a.nome.localeCompare(b.nome)));
 }

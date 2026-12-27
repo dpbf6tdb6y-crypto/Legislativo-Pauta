@@ -1,4 +1,5 @@
 import { exigir } from '@/lib/financas/auth';
+import { nivelConfianca } from '@/lib/financas/contratos/texto';
 import { pode } from '@/lib/financas/perfis';
 import { REGRAS, previaRegra, registrarRegras, versaoDa } from '@/lib/financas/regras/motor';
 import { decidirRegra } from '../acoes';
@@ -64,7 +65,7 @@ export default async function Regras({ searchParams }: { searchParams: { previa?
                 {semDado && <p className="text-sm">Sem dado para simular: {semDado}.</p>}
                 <p className="text-sm font-semibold">Prévia: {previa.length} caso(s) com os dados atuais {r.estado !== 'aprovada' && '(nada é gravado enquanto a regra não for aprovada)'}</p>
                 <ul className="text-xs list-disc pl-5 max-h-64 overflow-auto">
-                  {previa.slice(0, 50).map((a) => <li key={a.chaveUnica}>{a.resumo}{a.confianca && ` (confiança ${a.confianca})`}</li>)}
+                  {previa.slice(0, 50).map((a) => <li key={a.chaveUnica}>{a.resumo}{a.confianca && ` (confiança ${nivelConfianca(a.confianca)})`}</li>)}
                 </ul>
                 {previa.length > 50 && <p className="text-xs text-slate-500">… e mais {previa.length - 50}.</p>}
               </div>

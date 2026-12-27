@@ -1,6 +1,7 @@
 // PNCP (Portal Nacional de Contratações Públicas): API pública de consulta, sem senha.
 // Manual: https://www.gov.br/pncp/pt-br/pncp/integre-se-ao-pncp
 import { centavos } from '@/lib/financas/dinheiro';
+import { docVisivel } from '@/lib/financas/contratos/texto';
 import { lerJson, type OpcoesHttp } from './publico';
 
 const CONSULTA = 'https://pncp.gov.br/api/consulta/v1';
@@ -26,7 +27,7 @@ export function lerContratoPncp(c: any): ContratoPncpC {
     numero: txt(c.numeroContratoEmpenho), processo: txt(c.processo), tipo: txt(c.tipoContrato?.nome), categoria: txt(c.categoriaProcesso?.nome), receita: c.receita === true,
     objeto: txt(c.objetoContrato), unidade: txt(c.unidadeOrgao?.nomeUnidade),
     // pessoa física: o CPF completo não é guardado
-    fornecedorDoc: /^\d{11}$/.test(doc) ? `***.${doc.slice(3, 6)}.${doc.slice(6, 9)}-**` : doc, fornecedorNome: txt(c.nomeRazaoSocialFornecedor),
+    fornecedorDoc: docVisivel(doc), fornecedorNome: txt(c.nomeRazaoSocialFornecedor),
     valorInicial: inicial, valorGlobal: dinheiro(c.valorGlobal) ?? inicial, valorAcumulado: dinheiro(c.valorAcumulado),
     assinatura: dia(c.dataAssinatura), inicio: dia(c.dataVigenciaInicio), fim: dia(c.dataVigenciaFim), publicadoEm: dia(c.dataPublicacaoPncp), atualizadoNaFonte: instante(c.dataAtualizacao),
   };

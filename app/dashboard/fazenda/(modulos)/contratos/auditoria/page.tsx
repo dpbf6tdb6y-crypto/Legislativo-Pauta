@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { nivelConfianca } from '@/lib/financas/contratos/texto';
 import { pode } from '@/lib/financas/perfis';
 import { REGRAS } from '@/lib/financas/regras/motor';
 import { ROTULO_FASE, type Fase } from '@/lib/problemas/modelo';
@@ -45,7 +46,7 @@ export default async function Auditoria({ searchParams: f }: { searchParams: P }
         const c = a.contratoId ? cs.get(a.contratoId) : null, r = regs.find((x) => x.codigo === a.regraCodigo);
         return (
           <article key={a.id} className="cartao text-sm">
-            <div className="flex flex-wrap items-center gap-2"><Selo tom={a.gravidade === 'grave' ? 'grave' : 'atencao'}>{a.gravidade === 'grave' ? 'Grave' : 'Atenção'}</Selo><b>{r?.titulo ?? a.regraCodigo}</b><span className="text-xs text-slate-500">#{a.id} · {a.regraCodigo} versão {a.regraVersao}{a.confianca && ` · confiança ${a.confianca}`}</span><span className="ml-auto"><Selo tom={a.fase === 'resolvido' ? 'bom' : a.vencido ? 'grave' : 'neutro'}>{ROTULO_FASE[a.fase as Fase] ?? a.fase}{a.vencido ? ' · prazo vencido' : ''}</Selo></span></div>
+            <div className="flex flex-wrap items-center gap-2"><Selo tom={a.gravidade === 'grave' ? 'grave' : 'atencao'}>{a.gravidade === 'grave' ? 'Grave' : 'Atenção'}</Selo><b>{r?.titulo ?? a.regraCodigo}</b><span className="text-xs text-slate-500">#{a.id} · {a.regraCodigo} versão {a.regraVersao}{a.confianca && ` · confiança ${nivelConfianca(a.confianca)}`}</span><span className="ml-auto"><Selo tom={a.fase === 'resolvido' ? 'bom' : a.vencido ? 'grave' : 'neutro'}>{ROTULO_FASE[a.fase as Fase] ?? a.fase}{a.vencido ? ' · prazo vencido' : ''}</Selo></span></div>
             <p className="mt-1">{a.resumo}</p>
             <p className="text-xs text-slate-500">{c ? <><Link className="text-emerald-700 hover:underline" href={`${BASE}/${c.id}`}>Contrato {c.numero}/{c.ano}</Link> · {c.fornecedorNome} · {sec(a)}</> : 'Sem contrato confirmado'}{a.responsavel && ` · responsável: ${a.responsavel}`}{a.prazo && ` · prazo: ${a.prazo.split('-').reverse().join('/')}`}</p>
             {r?.baseLegal && <p className="text-xs text-slate-500">Base legal: {r.baseLegal}</p>}

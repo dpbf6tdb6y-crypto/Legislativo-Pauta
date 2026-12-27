@@ -64,13 +64,17 @@ export function conciliarContrato(
   if (confirmado.semLeituraRetencao) limitacoes.push(`Descontos ainda não lidos em ${confirmado.semLeituraRetencao} pagamento(s): o pago mostra só o valor líquido deles.`);
   if (incertos.length) limitacoes.push(`${incertos.length} empenho(s) do mesmo credor sem prova do contrato ficaram fora dos totais.`);
   if (certos.some((e) => e.inconsistencia)) limitacoes.push('Há empenho com valores que não fecham na própria fonte.');
+  // o portal mostra o empenho original e não publica o reforço: quando o liquidado passa dele, o liquidado é o piso do que foi empenhado
+  const semReforco = certos.filter((e) => somaEv(e.liquidacoes) > e.valor - e.anulado);
+  if (semReforco.length) limitacoes.push(`${semReforco.length} empenho(s) com liquidado maior que o empenhado publicado: o portal não mostra reforços, então o total empenhado está menor que o real.`);
+  const comprometido = confirmado.empenhado + semReforco.reduce((s, e) => s + somaEv(e.liquidacoes) - (e.valor - e.anulado), z);
   const positivo = (v: bigint) => (v > z ? v : z);
   return {
     situacao: certos.length ? 'confirmada' : incertos.length ? NAO_CONFIRMADA : 'SEM REGISTRO FINANCEIRO IDENTIFICADO',
     confirmado, aConfirmar,
     porAno: anos.map((ano) => ({ ano, somas: somar(certos.filter((e) => e.ano === ano), retido, rpCancelado) })),
-    saldoContratual: c.valorAtual > z ? c.valorAtual - confirmado.empenhado : null,
-    saldoEmpenhos: positivo(confirmado.empenhado - confirmado.liquidado - confirmado.restosCancelados),
+    saldoContratual: c.valorAtual > z ? c.valorAtual - comprometido : null,
+    saldoEmpenhos: positivo(comprometido - confirmado.liquidado - confirmado.restosCancelados),
     pendentePagamento: positivo(confirmado.liquidado - confirmado.pago),
     cobertura, limitacoes,
   };

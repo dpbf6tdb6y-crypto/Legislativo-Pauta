@@ -3,6 +3,7 @@ import { brl, brlCurto, pct } from '@/lib/financas/dinheiro';
 import { REGRAS } from '@/lib/financas/regras/motor';
 import { pode } from '@/lib/financas/perfis';
 import { apontamentosLigados, carregarVisao, emAberto, filtrarVisao, situacaoDados, totaisVisao, type FiltroContratos } from '@/lib/financas/contratos/consultas';
+import { ultimaComparacao } from '@/lib/financas/contratos/dados';
 import { AbasContratos, BASE, dia, exigirInteligencia, montarHref, Numero, Paginas, PeDados, Selo, SeloQualidade, SeloVinculo } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
 import FormFiltros from '@/app/dashboard/fazenda/_componentes/FormFiltros';
 
@@ -13,7 +14,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
   const { pg: pgTxt, ...f } = searchParams;
   const { s, db } = await exigirInteligencia('Contratos: visão geral', JSON.stringify(f));
   const hoje = new Date(), pg = Math.max(1, Number(pgTxt) || 1), veAps = pode(s.perfil, 'apontamentos');
-  const [linhas, dados, aps, pares] = await Promise.all([carregarVisao(db, hoje), situacaoDados(db, hoje), apontamentosLigados(db, hoje), db.semelhancaContrato.count({ where: { classificacao: 'sobreposicao', revisao: '' } })]);
+  const [linhas, dados, aps, pares] = await Promise.all([carregarVisao(db, hoje), situacaoDados(db, hoje), apontamentosLigados(db, hoje), db.semelhancaContrato.count({ where: { classificacao: 'sobreposicao', revisao: '', ultimaVezEm: await ultimaComparacao(db) } })]);
   const ls = filtrarVisao(linhas, f, hoje), t = totaisVisao(ls, hoje);
   const op = (g: (l: (typeof linhas)[number]) => string | null) => [...new Set(linhas.map(g).filter((x): x is string => !!x))].sort((a, b) => a.localeCompare(b, 'pt-BR', { numeric: true }));
   const abertos = aps.filter(emAberto), secDe = new Map(linhas.map((l) => [l.c.id, l.c.secretaria]));
@@ -95,10 +96,10 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
               return (
                 <tr key={c.id}>
                   <td className="whitespace-nowrap"><Link className="text-emerald-700 hover:underline" href={`${BASE}/${c.id}`}>{c.numero}/{c.ano}</Link><div className="text-slate-500">{c.situacao}</div></td>
-                  <td>{c.fornecedorDoc ? <Link className="hover:underline" href={`${BASE}/fornecedores?doc=${encodeURIComponent(c.fornecedorDoc)}`}>{c.fornecedorNome}</Link> : c.fornecedorNome}</td>
+                  <td>{c.fornecedorDoc ? <Link className="hover:underline" href={`${BASE}/fornecedores?contrato=${c.id}`}>{c.fornecedorNome}</Link> : c.fornecedorNome}</td>
                   <td>{c.secretaria ?? '—'}</td><td>{c.objeto.slice(0, 140)}{c.objeto.length > 140 ? '…' : ''}<div className="text-slate-500">{c.categoria}</div></td>
                   <td className="whitespace-nowrap">{dia(c.inicio)}<div>a {dia(c.fim)}</div></td><td className="n">{brl(c.valorAtual)}</td>
-                  <td className="n">{conf ? brl(c.conc.confirmado.empenhado) : '—'}</td><td className="n">{conf ? brl(c.conc.confirmado.pago) : '—'}{!conf && <div className="whitespace-normal font-normal"><SeloVinculo s={c.conc.situacao} /></div>}</td>
+                  <td className="n">{conf ? brl(c.conc.confirmado.empenhado) : '—'}</td><td className="n">{conf ? brl(c.conc.confirmado.pago) : '—'}{!conf && <div className="whitespace-normal font-normal text-left"><SeloVinculo s={c.conc.situacao} /></div>}</td>
                   <td>{as.length ? <Selo tom={graves ? 'grave' : 'atencao'}>{as.length}{graves ? ` (${graves} grave)` : ''}</Selo> : '—'}</td><td><SeloQualidade q={qualidade} /></td>
                 </tr>
               );

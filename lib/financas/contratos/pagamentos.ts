@@ -3,7 +3,7 @@
 
 export interface PagamentoAnalise {
   idOrigem: number; numero: string; data: Date; valor: bigint; retido: bigint | null;
-  empenho: { id: number; numero: string; credorDoc: string; credorNome: string; contaDespesa: string; descricao: string; fonte: string; liquidacoes: { valor: bigint; data: Date }[]; totalPago: bigint; totalLiquidado: bigint };
+  empenho: { id: number; numero: string; credorDoc: string; credorNome: string; contaDespesa: string; descricao: string; fonte: string; orgao: string; unidade: string; projeto: string; liquidacoes: { valor: bigint; data: Date }[]; totalPago: bigint; totalLiquidado: bigint };
 }
 export interface Coincidencia {
   tipo: 'registro_repetido' | 'possivel_duplicidade';
@@ -44,9 +44,10 @@ export function pagamentosCoincidentes(pags: PagamentoAnalise[], janelaDias = 10
         if (a.empenho.totalPago <= a.empenho.totalLiquidado) continue;
         out.push({ tipo: 'possivel_duplicidade', pagamentos: [a, b], motivo: 'mesmo empenho e valor, em datas próximas, e o empenho pagou mais do que liquidou' });
       } else {
-        // empenhos diferentes: precisa ser o mesmo histórico e a mesma fonte (fonte diferente = despesa dividida)
+        // conta dividida entre secretarias, projetos ou fontes repete histórico e valor sem ser duplicidade
+        if ((['orgao', 'unidade', 'projeto'] as const).some((k) => a.empenho[k] !== b.empenho[k])) continue;
         if (norm(a.empenho.descricao) !== norm(b.empenho.descricao) || a.empenho.fonte !== b.empenho.fonte || norm(a.empenho.descricao).length < 20) continue;
-        out.push({ tipo: 'possivel_duplicidade', pagamentos: [a, b], motivo: 'dois empenhos com o mesmo histórico, credor, fonte e valor, pagos em datas próximas' });
+        out.push({ tipo: 'possivel_duplicidade', pagamentos: [a, b], motivo: 'dois empenhos da mesma unidade e projeto, com o mesmo histórico, credor, fonte e valor, pagos em datas próximas' });
       }
     }
   }

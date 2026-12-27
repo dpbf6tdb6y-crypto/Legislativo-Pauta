@@ -56,7 +56,7 @@ export function verificarDocumentos(e: {
   if (contrato.situacao !== 'encontrado' && e.possuiDocumento) { contrato.situacao = 'encontrado'; contrato.detalhe = 'O portal da transparência informa que há documento anexado (conteúdo não lido).'; }
   return [
     contrato,
-    e.termos ? porTipo('Termos aditivos', /ADITIV|APOSTIL/) : { item: 'Termos aditivos', situacao: e.consultado ? 'nao_localizado' : 'nao_verificavel', detalhe: e.consultado ? 'Nenhum termo publicado; pode não haver aditivo.' : 'Contrato ainda não relacionado a uma fonte com termos.' },
+    e.termos || acha(/ADITIV|APOSTIL/).length ? porTipo('Termos aditivos', /ADITIV|APOSTIL/) : { item: 'Termos aditivos', situacao: e.consultado ? 'nao_localizado' : 'nao_verificavel', detalhe: e.consultado ? 'Nenhum termo publicado; pode não haver aditivo.' : 'Contrato ainda não relacionado a uma fonte com termos.' },
     porTipo('Edital ou aviso', /EDITAL|AVISO DE/), porTipo('Termo de referência ou projeto', /TERMO DE REFERENCIA|PROJETO BASICO|PROJETO EXECUTIVO/),
     porTipo('Estudo técnico preliminar', /ESTUDO TECNICO|\bETP\b/), porTipo('Ata de registro de preços', /\bATA\b/),
     ...(e.direta ? [porTipo('Justificativa da contratação direta', /JUSTIFICATIVA|AUTORIZACAO|RATIFICACAO|PARECER/)] : []),

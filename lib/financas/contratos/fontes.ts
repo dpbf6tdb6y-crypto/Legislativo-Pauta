@@ -19,7 +19,7 @@ export function divergenciasPncp(
   return out;
 }
 
-export interface Sancao { categoria: string; inicio: Date | null; fim: Date | null; orgao: string; uf: string; esfera: string; abrangencia: string }
+export interface Sancao { categoria: string; inicio: Date | null; fim: Date | null; orgao: string; uf: string; esfera: string; abrangencia: string; fundamento?: string }
 
 export const sancaoVigente = (s: { inicio: Date | null; fim: Date | null }, em: Date) => (!s.inicio || s.inicio <= em) && (!s.fim || s.fim >= em);
 
@@ -30,9 +30,14 @@ export const sancaoVigente = (s: { inicio: Date | null; fim: Date | null }, em: 
 export function alcancaMunicipio(s: Sancao, municipio = 'NOVA LIMA'): 'sim' | 'nao' | 'conferir' {
   const cat = normalizar(s.categoria), abr = normalizar(s.abrangencia), org = normalizar(s.orgao);
   if (/^(MULTA|PUBLICACAO)/.test(cat)) return 'nao';
-  if (/INIDONE/.test(cat) || /TODAS AS ESFERAS|TODOS OS (ENTES|PODERES)/.test(abr)) return 'sim';
+  if (/INIDONE/.test(cat) || /TODAS AS ESFERAS/.test(abr)) return 'sim';
   if (org.includes(municipio) && (!s.uf || s.uf === 'MG')) return 'sim';
-  if (/NA ESFERA|NO ORGAO|ORGAO SANCIONADOR|NOS LIMITES|ENTE/.test(abr)) return 'nao';
-  if (/IMPEDIMENTO/.test(cat) && normalizar(s.esfera) && !normalizar(s.esfera).includes('MUNICIPAL')) return 'nao';
+  // proibição que vem de condenação judicial (improbidade) costuma valer para todo o poder público
+  if (/8 ?429|IMPROBIDADE/.test(normalizar(s.fundamento ?? ''))) return 'conferir';
+  // art. 156, § 4º: o impedimento vale para o ente que puniu
+  if (/IMPEDIMENTO/.test(cat)) return org || s.esfera ? 'nao' : 'conferir';
+  // suspensão da lei antiga por outro município: o alcance é discutido
+  if (/TODOS OS PODERES/.test(abr) && normalizar(s.esfera).includes('MUNICIPAL')) return 'conferir';
+  if (/ESFERA|NO ORGAO|ORGAO SANCIONADOR|NOS LIMITES/.test(abr)) return 'nao';
   return 'conferir';
 }

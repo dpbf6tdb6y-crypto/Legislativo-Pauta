@@ -4,7 +4,7 @@ import type { Achado, DefRegra, Evidencia } from '@/lib/financas/regras/motor';
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { brl, pctBp } from '@/lib/financas/dinheiro';
 import { diasAte } from '@/lib/financas/painel/contratos';
-import { carregarContratos, emLotes, fonteLida, type ContratoCompleto } from './dados';
+import { carregarContratos, emLotes, fonteLida, ultimaComparacao, type ContratoCompleto } from './dados';
 import { valorPorTermos } from './conciliacao';
 import { diasUteis, ehContratacaoDireta, ehDispensa, limiteDispensa } from './legal';
 import { pagamentosCoincidentes, type PagamentoAnalise } from './pagamentos';
@@ -33,7 +33,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     condicoes: 'Contrato com valor informado e empenhos de vínculo confirmado.', dadosNecessarios: 'Valor atual, pagamentos e descontos.', excecoes: 'Reajuste ou aditivo ainda não refletido no cadastro do portal; contrato por estimativa.',
     parametrosPadrao: { toleranciaPct: 0 },
     async avaliar(db, p) {
-      return (await carregarContratos(db)).filter((c) => c.valorAtual > 0n && !c.pncp?.receita && c.conc.confirmado.pago * 10000n > c.valorAtual * BigInt(10000 + Math.round(Number(p.toleranciaPct ?? 0) * 100))).map((c) => doContrato(c, 'IC01', {
+      return (await carregarContratos(db)).filter((c) => c.valorAtual > 0n && !c.pncp?.receita && !/LEIL/i.test(c.modalidade) && c.conc.confirmado.pago * 10000n > c.valorAtual * BigInt(10000 + Math.round(Number(p.toleranciaPct ?? 0) * 100))).map((c) => doContrato(c, 'IC01', {
         resumo: `${nome(c)}: pago ${brl(c.conc.confirmado.pago)}, acima do valor atual de ${brl(c.valorAtual)}`, valorEncontrado: brl(c.conc.confirmado.pago - c.valorAtual), confianca: 'media',
         evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual)), ev('Empenhado', brl(c.conc.confirmado.empenhado)), ev('Pago', brl(c.conc.confirmado.pago)), ev('Empenhos', c.conc.confirmado.empenhos ? c.empenhos.filter((e) => e.certeza === 'alta').map((e) => e.numero).slice(0, 20).join(', ') : '')],
         limitacoes: ['Um aditivo ou reajuste pode não estar no cadastro do portal.', ...c.conc.limitacoes].join(' '),
@@ -43,17 +43,19 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC02', versao: 1, gravidade: 'grave', titulo: 'Pagamentos que podem estar em duplicidade',
     baseLegal: 'Lei 4.320/1964, arts. 62 a 64', fonteJuridica: LEI4320, vigenteDesde: '1964-03-17',
-    descricao: 'Procura pagamentos ao mesmo credor, de mesmo valor e em datas próximas. Só aponta quando o empenho pagou mais do que liquidou, quando dois empenhos têm o mesmo histórico e fonte, ou quando o portal repete a mesma linha.',
-    condicoes: 'Mesmo credor e valor, em até N dias. Pessoal fica de fora.', dadosNecessarios: 'Pagamentos, liquidações, descontos e histórico do empenho.', excecoes: 'Parcelas com liquidação própria, gasto dividido entre fontes, estornos.',
-    parametrosPadrao: { janelaDias: 10 },
+    descricao: 'Procura pagamentos ao mesmo credor, de mesmo valor e em datas próximas. Só aponta quando o empenho pagou mais do que liquidou, quando dois empenhos da mesma unidade e projeto têm o mesmo histórico e fonte, ou quando o portal repete a mesma linha.',
+    condicoes: 'Mesmo credor e valor, em até N dias, a partir do valor mínimo. Pessoal fica de fora.', dadosNecessarios: 'Pagamentos, liquidações, descontos e histórico do empenho.', excecoes: 'Parcelas com liquidação própria, gasto dividido entre secretarias, projetos ou fontes, estornos.',
+    parametrosPadrao: { janelaDias: 10, valorMinimoReais: 50 },
     async avaliar(db, p) {
+      // tarifa bancária de centavos se repete no mesmo dia por natureza
+      const minimo = BigInt(Math.round(Number(p.valorMinimoReais ?? 50) * 100));
       const pags = await db.pagamento.findMany({ where: { valor: { gt: 0 } }, select: { idOrigem: true, numero: true, data: true, valor: true, empenhoId: true } });
       // só busca o detalhe de quem repete credor e valor
-      const emps = new Map((await db.empenho.findMany({ select: { id: true, numero: true, credorDoc: true, credorNome: true, contaDespesa: true, descricao: true, fonte: true } })).map((e) => [e.id, e]));
+      const emps = new Map((await db.empenho.findMany({ select: { id: true, numero: true, credorDoc: true, credorNome: true, contaDespesa: true, descricao: true, fonte: true, orgao: true, unidade: true, projeto: true } })).map((e) => [e.id, e]));
       const conta = new Map<string, number>();
       const k = (x: { empenhoId: number; valor: bigint }) => `${emps.get(x.empenhoId)?.credorDoc}|${x.valor}`;
       for (const x of pags) conta.set(k(x), (conta.get(k(x)) ?? 0) + 1);
-      const alvo = pags.filter((x) => conta.get(k(x))! > 1), ids = [...new Set(alvo.map((x) => x.empenhoId))];
+      const alvo = pags.filter((x) => x.valor >= minimo && conta.get(k(x))! > 1), ids = [...new Set(alvo.map((x) => x.empenhoId))];
       const liqs = await emLotes(ids, (l) => db.liquidacao.findMany({ where: { empenhoId: { in: l } }, select: { empenhoId: true, valor: true, data: true } }));
       const ret = new Map((await emLotes(pags.filter((x) => ids.includes(x.empenhoId)).map((x) => x.idOrigem), (l) => db.retencaoLeitura.findMany({ where: { pagamentoIdOrigem: { in: l } } }))).map((r) => [r.pagamentoIdOrigem, r.total]));
       const det = new Map(ids.map((id) => [id, { ...emps.get(id)!, liquidacoes: [] as { valor: bigint; data: Date }[], totalPago: 0n, totalLiquidado: 0n }]));
@@ -80,8 +82,11 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     parametrosPadrao: { pct: 25, pctReforma: 50 },
     async avaliar(db, p) {
       const out: Achado[] = [];
+      // Nova Lima costuma publicar o aditivo como arquivo do contrato, sem preencher o termo com os valores
+      const arquivos = await db.documentoPublico.findMany({ where: { contratoId: { not: null }, OR: [{ tipo: { contains: 'Aditivo' } }, { tipo: { contains: 'Apostilamento' } }] }, select: { contratoId: true, titulo: true, tipo: true } });
       for (const c of await carregarContratos(db)) {
         if (c.valorInicial <= 0n) continue;
+        const arqs = arquivos.filter((a) => a.contratoId === c.id);
         const reforma = /\bREFORMA\b/i.test(c.objeto);
         const lim = BigInt(Math.round(Number(reforma ? p.pctReforma : p.pct) * 100)), limSup = BigInt(Math.round(Number(p.pct) * 100));
         const t = valorPorTermos(c.valorInicial, c.termos), comTermos = c.termos.some((x) => x.acrescimoSupressao && x.valorAcrescido !== null);
@@ -94,7 +99,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
         out.push(doContrato(c, 'IC03', {
           resumo: `${nome(c)}: ${bpMais > lim ? 'acréscimo' : 'supressão'} de ${pctBp(bp)} sobre o valor inicial de ${brl(c.valorInicial)}`, valorEncontrado: pctBp(bp), confianca: comTermos ? 'media' : 'baixa',
           gravidade: comTermos ? undefined : 'atencao',
-          evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual)), ...(comTermos ? c.termos.map((x) => ev(`Termo ${x.numero}`, `${x.tipo}: ${x.valorAcrescido === null ? 'valor não informado' : brl(x.valorAcrescido)}`, PNCP)) : [ev('Termos', 'nenhum termo publicado encontrado')])],
+          evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual)), ...(comTermos ? c.termos.map((x) => ev(`Termo ${x.numero}`, `${x.tipo}: ${x.valorAcrescido === null ? 'valor não informado' : brl(x.valorAcrescido)}`, PNCP)) : [ev('Termos', arqs.length ? `${arqs.length} arquivo(s) publicado(s), sem valores preenchidos: ${arqs.map((a) => a.titulo || a.tipo).join('; ')}` : 'nenhum termo publicado encontrado', PNCP)])],
           limitacoes: comTermos ? 'A lei usa o valor inicial atualizado, que não é publicado.' : 'Sem o termo não dá para separar acréscimo de reajuste ou revisão.',
         }));
       }
@@ -180,10 +185,8 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     descricao: 'Usa a comparação da tela Contratos semelhantes e aponta só os pares com objeto parecido, vigências coincidentes e a mesma unidade ou secretaria.', condicoes: 'Pelo menos um contrato vigente; 30 dias ou mais em comum.', dadosNecessarios: 'Objeto, vigência e secretaria (pelos empenhos).', excecoes: 'Lotes da mesma licitação e pares já justificados com documento.',
     parametrosPadrao: {},
     async avaliar(db) {
-      const pares = await db.semelhancaContrato.findMany({ where: { classificacao: 'sobreposicao', revisao: { not: 'justificavel' } } });
-      if (!pares.length) return [];
-      const ult = pares.reduce((m, x) => (x.ultimaVezEm > m ? x.ultimaVezEm : m), pares[0].ultimaVezEm);
-      const atuais = pares.filter((x) => x.ultimaVezEm.getTime() === ult.getTime());
+      const atuais = await db.semelhancaContrato.findMany({ where: { classificacao: 'sobreposicao', revisao: { not: 'justificavel' }, ultimaVezEm: await ultimaComparacao(db) } });
+      if (!atuais.length) return [];
       const cs = new Map((await emLotes([...new Set(atuais.flatMap((x) => [x.contratoAId, x.contratoBId]))], (ids) => db.contrato.findMany({ where: { id: { in: ids } } }))).map((c) => [c.id, c]));
       return atuais.flatMap((x) => {
         const a = cs.get(x.contratoAId), b = cs.get(x.contratoBId);
@@ -199,26 +202,29 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC09', versao: 1, gravidade: 'atencao', titulo: 'Possível fracionamento em dispensas de objeto semelhante',
     baseLegal: 'Lei 14.133/2021, art. 75, I, II e § 1º (valores atualizados por decreto a cada ano)', fonteJuridica: LEI, vigenteDesde: '2021-04-01',
-    descricao: 'Junta, no mesmo exercício, os contratos por dispensa com objetos semelhantes e compara a soma com o limite que valia na data de cada um. Resultado: POSSÍVEL FRACIONAMENTO: NECESSITA ANÁLISE.', condicoes: 'Duas ou mais dispensas no ano.', dadosNecessarios: 'Modalidade, assinatura, objeto e valor inicial.', excecoes: 'Dispensa por outro inciso do art. 75 (emergência, entidade pública etc.); manutenção de veículos até o valor do § 7º; unidades gestoras diferentes; limites em dobro do § 2º.',
+    descricao: 'Junta, no mesmo exercício, os contratos por dispensa com objetos semelhantes e compara a soma com o limite que valia na data de cada um. Resultado: POSSÍVEL FRACIONAMENTO: NECESSITA ANÁLISE.', condicoes: 'Dois ou mais processos de dispensa no ano, cada um dentro do limite.', dadosNecessarios: 'Modalidade, assinatura, objeto e valor inicial.', excecoes: 'Dispensa por outro inciso do art. 75 (emergência, entidade pública etc.); manutenção de veículos até o valor do § 7º; unidades gestoras diferentes; limites em dobro do § 2º.',
     parametrosPadrao: { semelhancaPct: 60 },
     async avaliar(db, p) {
-      const cs = (await carregarContratos(db)).filter((c) => ehDispensa(c.modalidade) && c.assinatura && c.valorInicial > 0n && palavras(c.objeto).length > 1 && !/LOCACAO|LOCAÇÃO|ALUGUEL/i.test(c.objeto));
+      const cs = (await carregarContratos(db)).filter((c) => ehDispensa(c.modalidade) && !/CHAMADA/i.test(c.modalidade) && c.assinatura && c.valorInicial > 0n && palavras(c.objeto).length > 1 && !/LOCACAO|LOCAÇÃO|ALUGUEL/i.test(c.objeto));
       const out: Achado[] = [];
       for (const ano of new Set(cs.map((c) => c.assinatura!.getUTCFullYear()))) {
-        for (const g of agruparPorObjeto(cs.filter((c) => c.assinatura!.getUTCFullYear() === ano), Number(p.semelhancaPct ?? 60) / 100)) {
-          if (g.length < 2) continue;
-          g.sort((a, b) => a.assinatura!.getTime() - b.assinatura!.getTime() || a.id - b.id);
-          const l = limiteDispensa(g.at(-1)!.assinatura!);
-          if (!l || g.some((c) => c.regime.regime === 'Lei 8.666/1993')) continue;
-          const obra = g.some((c) => ['Obras e engenharia', 'Manutenção de veículos'].includes(c.categoria)), limite = obra ? l.obras : l.demais;
+        for (const todos of agruparPorObjeto(cs.filter((c) => c.assinatura!.getUTCFullYear() === ano), Number(p.semelhancaPct ?? 60) / 100)) {
+          if (todos.length < 2) continue;
+          const ordenados = [...todos].sort((a, b) => a.assinatura!.getTime() - b.assinatura!.getTime() || a.id - b.id);
+          const l = limiteDispensa(ordenados.at(-1)!.assinatura!);
+          if (!l || ordenados.some((c) => c.regime.regime === 'Lei 8.666/1993')) continue;
+          const porValor = ordenados.every((c) => /POR VALOR/i.test(c.modalidade)), obra = ordenados.some((c) => ['Obras e engenharia', 'Manutenção de veículos'].includes(c.categoria)), limite = obra ? l.obras : l.demais;
+          // um processo com vários vencedores é uma dispensa só; processo que passa do limite sozinho usa outra hipótese legal
+          const porProcesso = new Map<string, bigint>(), chave = (c: (typeof todos)[number]) => c.processo || `contrato ${c.id}`;
+          for (const c of todos) porProcesso.set(chave(c), (porProcesso.get(chave(c)) ?? 0n) + c.valorInicial);
+          const g = ordenados.filter((c) => porProcesso.get(chave(c))! <= limite), processos = new Set(g.map(chave)).size;
           const total = g.reduce((s, c) => s + c.valorInicial, 0n);
-          // a maior já passava sozinha: não é soma de pequenas, é outra hipótese de dispensa
-          if (total <= limite || g.every((c) => c.valorInicial > limite)) continue;
+          if (processos < 2 || total <= limite) continue;
           const perto = g.filter((c) => c.valorInicial <= limite && c.valorInicial * 100n >= limite * 80n).length, forn = new Set(g.map((c) => c.fornecedorDoc)).size;
           out.push(doContrato(g[0], 'IC09', {
-            sufixo: String(ano), resumo: `POSSÍVEL FRACIONAMENTO: NECESSITA ANÁLISE. ${g.length} dispensas de objeto semelhante em ${ano} somam ${brl(total)} (limite ${brl(limite)})`, valorEncontrado: brl(total), confianca: 'baixa',
+            sufixo: String(ano), resumo: `POSSÍVEL FRACIONAMENTO: NECESSITA ANÁLISE. ${processos} processos de dispensa com objeto semelhante em ${ano} somam ${brl(total)} (limite ${brl(limite)})`, valorEncontrado: brl(total), confianca: porValor ? 'media' : 'baixa',
             evidencias: [...g.map((c) => ev(`${c.numero}/${c.ano}, ${data(c.assinatura)}`, `${brl(c.valorInicial)} · ${c.fornecedorNome} · ${c.secretaria ?? 'secretaria não identificada'} · ${c.objeto.slice(0, 160)}`)), ev('Limite aplicado', `${brl(limite)} (${l.norma})`, 'Planalto'), ev('Perto do limite', `${perto} contrato(s) entre 80% e 100%`), ev('Fornecedores', String(forn))],
-            limitacoes: `O portal não informa o inciso da dispensa nem a unidade gestora.${l.conferir ? ' Conferir se há decreto mais novo com outro limite.' : ''}`,
+            limitacoes: `${porValor ? 'O portal informa dispensa por valor, mas não a unidade gestora.' : 'O portal não informa o inciso de todas as dispensas nem a unidade gestora.'}${l.conferir ? ' Conferir se há decreto mais novo com outro limite.' : ''}`,
           }));
         }
       }
@@ -232,10 +238,10 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     parametrosPadrao: {}, semDados: semPncp,
     async avaliar(db) {
       return (await carregarContratos(db)).flatMap((c) => {
-        const ds = c.pncp ? divergenciasPncp(c, c.pncp, c.termos) : [];
+        const ds = c.pncp ? divergenciasPncp(c, c.pncp, c.termos) : [], prorrogado = ds.length === 1 && ds[0].campo === 'fim da vigência' && c.fim! > c.pncp!.fim!;
         return !ds.length ? [] : [doContrato(c, 'IC10', {
-          resumo: `${nome(c)}: ${ds.map((d) => d.campo).join(', ')} diferente(s) entre as fontes`, valorEncontrado: ds.map((d) => `${d.campo}: ${d.portal} × ${d.pncp}`).join('; '), confianca: 'alta',
-          evidencias: ds.flatMap((d) => [ev(d.campo, d.portal), ev(d.campo, d.pncp, PNCP)]), limitacoes: 'O sistema não diz qual fonte está certa.',
+          resumo: `${nome(c)}: ${ds.map((d) => d.campo).join(', ')} diferente(s) entre as fontes`, valorEncontrado: ds.map((d) => `${d.campo}: ${d.portal} × ${d.pncp}`).join('; '), confianca: prorrogado ? 'media' : 'alta',
+          evidencias: ds.flatMap((d) => [ev(d.campo, d.portal), ev(d.campo, d.pncp, PNCP)]), limitacoes: prorrogado ? 'O portal mostra um fim posterior: pode ser prorrogação que o PNCP ainda não reflete. O sistema não diz qual fonte está certa.' : 'O sistema não diz qual fonte está certa.',
         })];
       });
     },

@@ -34,6 +34,9 @@ export function classificarPar(a: ContratoComparavel, b: ContratoComparavel, tex
   const unidadesDiferentes = ua.length > 0 && ub.length > 0 && !mesmaUnidade.length;
   const mesmaSecretaria = !!a.secretaria && a.secretaria === b.secretaria;
   const mesmaLicitacao = (!!a.processo && a.processo === b.processo) || (!!a.edital && a.edital === b.edital);
+  // dois imóveis alugados no mesmo bairro são dois imóveis, não o mesmo objeto
+  const imoveis = categoria(a.objeto) === 'Locação de imóvel' && categoria(b.objeto) === 'Locação de imóvel';
+  if (imoveis) sinais.push('locação de imóveis: conferir se é o mesmo endereço');
   if (dias === null) sinais.push('falta data de início ou de fim em um dos contratos');
   else sinais.push(`vigências coincidem por ${dias} dias`);
   if (mesmaUnidade.length) sinais.push(`mesma unidade citada: ${mesmaUnidade.join(', ')}`);
@@ -45,7 +48,7 @@ export function classificarPar(a: ContratoComparavel, b: ContratoComparavel, tex
   if (a.fornecedorDoc && a.fornecedorDoc === b.fornecedorDoc) sinais.push('mesmo fornecedor');
   if (/CREDENCIAMENTO/i.test(`${a.objeto} ${b.objeto}`)) sinais.push('objeto cita credenciamento: vários prestadores ao mesmo tempo podem ser o esperado');
   const classificacao: Classificacao = dias === null ? 'insuficiente'
-    : texto >= LIMIAR.sobreposicao && !unidadesDiferentes && !mesmaLicitacao && (mesmaUnidade.length > 0 || mesmaSecretaria) ? 'sobreposicao'
+    : texto >= LIMIAR.sobreposicao && !imoveis && !unidadesDiferentes && !mesmaLicitacao && (mesmaUnidade.length > 0 || mesmaSecretaria) ? 'sobreposicao'
       : 'conferencia';
   return { a: Math.min(a.id, b.id), b: Math.max(a.id, b.id), textoBp: Math.round(texto * 10000), classificacao, sinais };
 }

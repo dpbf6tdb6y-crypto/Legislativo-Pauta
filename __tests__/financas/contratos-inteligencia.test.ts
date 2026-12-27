@@ -14,6 +14,7 @@ import { conferirEndereco, lerPublico, FonteIndisponivel } from '@/lib/financas/
 import { lerContratoPncp, partesCompra } from '@/lib/financas/conectores/pncp';
 import { planilha } from '@/lib/financas/contratos/planilha';
 import { numerosCitados } from '@/lib/financas/coleta/ligacoes';
+import { docVisivel, palavras, unidadesCitadas } from '@/lib/financas/contratos/texto';
 import * as XLSX from 'xlsx';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -83,6 +84,10 @@ describe('contratos semelhantes', () => {
     expect(par(c(1, A), c(2, B, { processo: '1/2026' }))?.classificacao).toBe('conferencia');
     expect(par(c(1, A, { fim: d('2026-05-31') }), c(2, B, { inicio: d('2026-06-01') }))).toBeUndefined();
     expect(par(c(1, A), c(2, B, { fim: null }))?.classificacao).toBe('insuficiente');
+  });
+  it('dois imóveis alugados no mesmo bairro não viram sobreposição', () => {
+    const im = (n: number) => `Locação do imóvel da Rua Teste nº ${n}, Bairro Alfa, para farmácia`;
+    expect(par(c(1, im(10)), c(2, im(90)))?.classificacao).toBe('conferencia');
   });
   it('objetos diferentes não formam par', () => { expect(contratosSemelhantes(outros)).toEqual([]); });
 });
@@ -183,4 +188,41 @@ it('planilha: valor vira número e texto que começa com = não vira fórmula', 
   expect(ws.A2.v).toBe(1234.56);
   expect(ws.B2).toMatchObject({ t: 's', v: '=1+1' });
   expect(ws.B2.f).toBeUndefined();
+});
+
+// casos que só apareceram ao rodar com os dados publicados de verdade (os valores aqui continuam sintéticos)
+describe('ajustes vindos das fontes reais', () => {
+  it('conta dividida entre secretarias, com mesmo valor e histórico, não é duplicidade', () => {
+    const p = (id: number, orgao: string): PagamentoAnalise => ({ idOrigem: id, numero: `${id}`, data: d('2025-03-02'), valor: 500_00n, retido: 0n, empenho: { id, numero: `${id}`, credorDoc: '99', credorNome: 'EMPRESA TESTE', contaDespesa: '339039', descricao: 'SERVICO DE TELEFONIA MOVEL TESTE', fonte: '1500', orgao, unidade: 'U', projeto: 'P', liquidacoes: [], totalPago: 500_00n, totalLiquidado: 500_00n } });
+    expect(pagamentosCoincidentes([p(1, 'SAUDE'), p(2, 'OBRAS')])).toEqual([]);
+    expect(pagamentosCoincidentes([p(1, 'SAUDE'), p(2, 'SAUDE')])).toHaveLength(1);
+  });
+  it('portal sem reforço: liquidado acima do empenhado vira limitação e reduz o saldo do contrato', () => {
+    const c = conciliarContrato(contrato, [emp({ valor: 100_00n, liquidacoes: [ev(400_00n)] })], new Map(), new Map(), ANOS, HOJE);
+    expect(c.saldoContratual).toBe(850_00n);
+    expect(c.saldoEmpenhos).toBe(0n);
+    expect(c.limitacoes.join(' ')).toContain('não mostra reforços');
+  });
+  it('endereço de entrega colado no objeto não torna dois contratos parecidos', () => {
+    const fim = ' Entrega Produto:\tLOCAL FÍSICO: ADMINISTRAÇÃO CENTRAL LOGRADOURO: PRAÇA TESTE BAIRRO: CENTRO';
+    expect(palavras(`Seguro de vida${fim}`)).toEqual(palavras('Seguro de vida'));
+    expect(unidadesCitadas(`Seguro de vida${fim}`)).toEqual([]);
+  });
+  it('sanção de outro município com alcance amplo fica para conferência', () => {
+    const s = { inicio: null, fim: null, uf: 'SP', esfera: 'MUNICIPAL', orgao: 'PREFEITURA TESTE' };
+    expect(alcancaMunicipio({ ...s, categoria: 'Suspensão', abrangencia: 'Em todos os Poderes da Esfera do órgão sancionador' })).toBe('conferir');
+    expect(alcancaMunicipio({ ...s, categoria: 'Suspensão', abrangencia: 'Todas as Esferas em todos os Poderes' })).toBe('sim');
+  });
+  it('lê a coluna de abrangência com a grafia que a CGU usa', () => {
+    const csv = '"CÓDIGO DA SANÇÃO";"CPF OU CNPJ DO SANCIONADO";"NOME DO SANCIONADO";"CATEGORIA DA SANÇÃO";"DATA INÍCIO SANÇÃO";"ABRAGÊNCIA DA SANÇÃO"\n"1";"44444444000144";"EMPRESA TESTE";"Suspensão";"01/01/2026";"Todas as Esferas"\n';
+    expect(lerSancoes(csv, 'CEIS', new Set(['44444444000144'])).achadas[0].abrangencia).toBe('Todas as Esferas');
+  });
+  it('CPF sai mascarado; CNPJ, que é público, sai inteiro', () => {
+    expect(docVisivel('12345678901')).toBe('***.456.789-**');
+    expect(docVisivel('44444444000144')).toBe('44444444000144');
+  });
+  it('aditivo publicado só como arquivo é encontrado', () => {
+    const v = verificarDocumentos({ consultado: true, possuiDocumento: false, termos: 0, direta: false, docs: [{ tipo: 'Termo Aditivo', titulo: '1º ADITIVO.pdf', situacao: 'listado', confianca: '', campos: [] }] });
+    expect(v.find((x) => x.item === 'Termos aditivos')!.situacao).toBe('encontrado');
+  });
 });

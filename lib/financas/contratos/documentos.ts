@@ -40,7 +40,7 @@ async function ocr(pdf: Buffer): Promise<{ paginas: string[]; conf: number }> {
     let soma = 0, n = 0;
     for (const f of (await readdir(pasta)).filter((x) => x.endsWith('.pgm')).sort()) {
       const base = path.join(pasta, f.replace('.pgm', ''));
-      await rodar('tesseract', [path.join(pasta, f), base, '-l', 'por', 'txt', 'tsv'], { timeout: 120000 });
+      await rodar('tesseract', [path.join(pasta, f), base, '-l', 'por', 'txt', 'tsv'], { timeout: 120000, env: { ...process.env, OMP_THREAD_LIMIT: '1' } }); // um núcleo só: o servidor é compartilhado
       paginas.push(await readFile(`${base}.txt`, 'utf8'));
       for (const l of (await readFile(`${base}.tsv`, 'utf8')).split('\n').slice(1)) { const c = Number(l.split('\t')[10]); if (c >= 0 && l.split('\t')[11]?.trim()) { soma += c; n++; } }
     }

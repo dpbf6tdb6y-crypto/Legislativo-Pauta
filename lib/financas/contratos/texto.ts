@@ -4,6 +4,9 @@
 export const normalizar = (s: string) =>
   (s ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z0-9]+/g, ' ').trim();
 
+/** O portal cola no fim do objeto o endereço de entrega, igual em dezenas de contratos: não é o que foi contratado. */
+const semEntrega = (n: string) => n.replace(/ ?ENTREGA PRODUTO LOCAL FISICO.*$/, '');
+
 // expressões que dizem a mesma coisa viram uma palavra só
 const SINONIMOS: [RegExp, string][] = [
   [/\b(APARELHOS? DE |EQUIPAMENTOS? DE )?(AR CONDICIONADOS?|ARES CONDICIONADOS|CLIMATIZACAO|CLIMATIZADORE?S?|REFRIGERACAO DE AMBIENTES?)\b/g, ' CLIMATIZACAO '],
@@ -24,7 +27,8 @@ CONTRATACAO CONTRATO CONTRATADA CONTRATANTE EMPRESA EMPRESAS ESPECIALIZADA ESPEC
 FORNECIMENTO AQUISICAO AQUISICOES COMPRA OBJETO CONSTITUI PRESENTE LICITACAO PREGAO ELETRONICO DISPENSA INEXIGIBILIDADE VISANDO ATENDER ATENDIMENTO DEMANDA DEMANDAS
 NECESSIDADE NECESSIDADES MUNICIPIO MUNICIPAL MUNICIPAIS PREFEITURA NOVA LIMA MG SECRETARIA SECRETARIAS CONFORME ESPECIFICACAO ESPECIFICACOES DESCRICAO TERMO REFERENCIA EDITAL ANEXO ANEXOS
 FUTURA EVENTUAL FUTURAS EVENTUAIS REGISTRO PRECO PRECOS PROCESSO ADMINISTRATIVO CONDICOES QUANTIDADES EXIGENCIAS ESTABELECIDAS CONSTANTES INCLUINDO BEM COMO DEMAIS DIVERSOS DIVERSAS
-EXECUCAO REALIZACAO TIPO SEUS SUAS SEU SUA ESTE ESTA NESTE DESTE MEDIANTE REFERENTE ATRAVES UTILIZACAO USO`.split(/\s+/));
+EXECUCAO REALIZACAO TIPO SEUS SUAS SEU SUA ESTE ESTA NESTE DESTE MEDIANTE REFERENTE ATRAVES UTILIZACAO USO
+CHAMADA PUBLICA PROVENIENTE PROVENIENTES DIRETAMENTE AGRICULTURA FAMILIAR EMPREENDEDOR EMPREENDEDORES RURAL RURAIS ORGANIZACAO ORGANIZACOES PNAE LOCALIZADO LOCALIZADA SITUADO SITUADA`.split(/\s+/));
 
 const singular = (w: string) =>
   w.length < 4 ? w
@@ -35,7 +39,7 @@ const singular = (w: string) =>
             : w.endsWith('S') && !w.endsWith('SS') ? w.slice(0, -1) : w;
 
 export function palavras(objeto: string): string[] {
-  let t = ` ${normalizar(objeto)} `;
+  let t = ` ${semEntrega(normalizar(objeto))} `;
   for (const [re, p] of SINONIMOS) t = t.replace(re, p);
   return [...new Set(t.split(' ').filter((w) => w.length > 2 && !PRAXE.has(w) && !/^\d+$/.test(w)).map(singular).filter((w) => !PRAXE.has(w)))];
 }
@@ -55,6 +59,12 @@ export function vetores(objetos: string[][]): Vetor[] {
   });
 }
 
+/** CPF não aparece inteiro nas telas e nos arquivos da inteligência de contratos; CNPJ é público e aparece. */
+export const docVisivel = (doc: string) => (/^\d{11}$/.test(doc) ? `***.${doc.slice(3, 6)}.${doc.slice(6, 9)}-**` : doc);
+
+/** Como a confiança guardada (alta, media, baixa) aparece escrita. */
+export const nivelConfianca = (c: string) => (c === 'media' ? 'média' : c);
+
 /** 0 a 1. */
 export function cosseno(a: Vetor, b: Vetor): number {
   const [m, g] = a.size <= b.size ? [a, b] : [b, a];
@@ -64,7 +74,7 @@ export function cosseno(a: Vetor, b: Vetor): number {
 }
 
 const CATEGORIAS: [RegExp, string][] = [
-  [/\bLOCACAO DE (UM )?IMOVE|\bALUGUEL DE IMOVE/, 'Locação de imóvel'],
+  [/\b(LOCACAO|ALUGUEL)( \w+){0,3} IMOVE/, 'Locação de imóvel'],
   [/\b(OBRAS?|PAVIMENTACAO|CONSTRUCAO|REFORMA|ENGENHARIA|DRENAGEM|CONTENCAO)\b/, 'Obras e engenharia'],
   [/\b(MANUTENCAO|CONSERTO|REPARO)\b.*\b(VEICULO|FROTA|MAQUINAS PESADAS)/, 'Manutenção de veículos'],
   [/\b(MEDICAMENTO|HOSPITALAR|MEDIC[OA]S?|SAUDE|EXAMES?|ODONTOLOG)/, 'Saúde'],
@@ -79,13 +89,13 @@ const CATEGORIAS: [RegExp, string][] = [
 ];
 /** Categoria pelo texto do objeto. Serve para agrupar na tela; não é a classificação oficial. */
 export function categoria(objeto: string): string {
-  const n = normalizar(objeto);
+  const n = semEntrega(normalizar(objeto));
   return CATEGORIAS.find(([re]) => re.test(n))?.[1] ?? 'Outros';
 }
 
 /** Unidades citadas no objeto (escola, posto, bairro...). Vazio quando o texto não informa. */
 export function unidadesCitadas(objeto: string): string[] {
-  const n = normalizar(objeto);
+  const n = semEntrega(normalizar(objeto));
   const out = new Set<string>();
   const re = /\b(ESCOLA MUNICIPAL|E M|CEMEI|CRECHE|UBS|UPA|HOSPITAL|POLICLINICA|CRAS|CREAS|GINASIO|TEATRO|BIBLIOTECA|BAIRRO|DISTRITO)((?: (?!E\b|PARA\b|NO\b|NA\b|COM\b|EM\b|CONFORME\b|MUNICIPIO\b|INCLUINDO\b)[A-Z0-9]+){1,4})/g;
   for (const m of n.matchAll(re)) out.add(`${m[1]}${m[2]}`.trim());
