@@ -2,6 +2,9 @@ import { notFound } from 'next/navigation';
 import { exigir } from '@/lib/financas/auth';
 import { brl } from '@/lib/financas/dinheiro';
 import { prismaSistema } from '@/lib/financas/db';
+import { chaveLigada } from '@/lib/financas/chaves';
+import { AbasContratos } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
+import ContratoInteligencia from '@/app/dashboard/fazenda/_componentes/ContratoInteligencia';
 
 const d = (x: Date | null) => (x ? x.toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—');
 
@@ -9,8 +12,9 @@ type Evento = { data: Date | null; tipo: string; numero: string; valor: bigint |
 
 export default async function Contrato({ params }: { params: { id: string } }) {
   const { s, db } = await exigir('contratos', 'Contrato', { detalhe: `contrato id=${params.id}`, modulo: 'contratos' });
-  const c = await db.contrato.findFirst({ where: { id: Number(params.id) } });
+  const c = await db.contrato.findFirst({ where: { id: Number(params.id) || 0 } });
   if (!c) notFound();
+  const inteligencia = await chaveLigada(s.prefeituraId, 'inteligencia_contratos');
   const pref = await prismaSistema.prefeitura.findUnique({ where: { id: s.prefeituraId } });
   const base = JSON.parse(pref?.conectorConfig ?? '{}').base as string | undefined;
 
@@ -36,6 +40,7 @@ export default async function Contrato({ params }: { params: { id: string } }) {
 
   return (
     <div className="space-y-4">
+      {inteligencia && <AbasContratos atual="" perfil={s.perfil} />}
       <div>
         <h1 className="text-lg font-semibold">Contrato {c.numero}/{c.ano} · {c.fornecedorNome}</h1>
         <p className="text-sm text-slate-600">{c.objeto}</p>
@@ -65,6 +70,7 @@ export default async function Contrato({ params }: { params: { id: string } }) {
           </tbody>
         </table>
       </div>
+      {inteligencia && <ContratoInteligencia db={db} id={c.id} perfil={s.perfil} />}
     </div>
   );
 }

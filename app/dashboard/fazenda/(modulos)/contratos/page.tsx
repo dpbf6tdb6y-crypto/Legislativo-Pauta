@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { exigir } from '@/lib/financas/auth';
 import { brl, brlCurto, pct } from '@/lib/financas/dinheiro';
+import { chaveLigada } from '@/lib/financas/chaves';
+import { AbasContratos } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
 import {
   agregarLigacoes, COLUNAS, filtrarContratos, ordenarContratos, prazoContrato, resumoContratos, SITUACAO_VIGENTE,
   type Coluna, type EmpenhoLigavel, type LinhaContrato, type Tom,
@@ -24,7 +26,7 @@ export default async function Contratos({ searchParams }: { searchParams: Params
   const filtrando = !!(filtros.contrato || filtros.secretaria || filtros.credor || filtros.objeto || filtros.prazo || filtros.valorMin || filtros.ligacao);
   // fora do padrão (só vigentes, sem outros filtros) = há o que limpar
   const alterado = filtrando || filtros.situacao !== SITUACAO_VIGENTE;
-  const { db } = await exigir('contratos', 'Contratos', {
+  const { s, db } = await exigir('contratos', 'Contratos', {
     detalhe: `filtros=${JSON.stringify(Object.fromEntries(Object.entries(filtros).filter(([, v]) => v)))} ordem=${coluna} ${dir}`,
     acao: filtrando ? 'buscar' : 'ver', modulo: 'contratos',
   });
@@ -91,6 +93,7 @@ export default async function Contratos({ searchParams }: { searchParams: Params
 
   return (
     <div className="space-y-3">
+      {(await chaveLigada(s.prefeituraId, 'inteligencia_contratos')) && <AbasContratos atual="" perfil={s.perfil} />}
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold mr-auto">Contratos</h1>
         <Link href={`?${new URLSearchParams({ ord: coluna, dir }).toString()}`} title="Volta ao padrão: só contratos vigentes, sem outros filtros"
