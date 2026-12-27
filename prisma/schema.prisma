@@ -946,6 +946,14 @@ model Contrato {
   modalidade        String
   fornecedorDoc     String
   fornecedorNome    String
+  // Inteligência de contratos: o portal já publicava estes campos, mas eles não eram guardados
+  execucaoInicio    DateTime?
+  execucaoFim       DateTime?
+  edital            String    @default("") // 53/2025
+  licitacao         String    @default("") // número/ano da licitação, quando publicado
+  possuiDocumento   Boolean? // o portal informa que há documento anexado (null = fonte não informa)
+  vistoEm           DateTime? // última coleta em que o contrato estava na lista do portal
+  sumiuEm           DateTime? // saiu da lista do portal (o registro não é apagado)
 
   @@unique([prefeituraId, idOrigem])
   @@index([prefeituraId, fornecedorDoc])
@@ -1090,9 +1098,26 @@ model Regra {
   estado       String    @default("proposta") // proposta | aprovada | desligada
   decididoPor  String?
   decididoEm   DateTime?
+  versaoAprovada Int     @default(1) // a regra só gera apontamento se a versão do programa for a aprovada
 
   @@id([prefeituraId, codigo])
   @@map("fin_regra")
+}
+
+// Cada decisão sobre uma regra (aprovar, suspender, voltar a proposta) com o texto que a pessoa tinha diante de si. Só se acrescenta.
+model RegraDecisao {
+  id           Int      @id @default(autoincrement())
+  prefeituraId String
+  codigo       String
+  versao       Int
+  estado       String
+  parametros   String
+  definicao    String // JSON: título, base legal, dispositivo, exceções, método... como estavam na decisão
+  por          String
+  quando       DateTime @default(now())
+
+  @@index([prefeituraId, codigo])
+  @@map("fin_regra_decisao")
 }
 
 model Apontamento {
@@ -1109,10 +1134,234 @@ model Apontamento {
   analisadoPor    String?
   analisadoEm     DateTime?
   nota            String?
+  // Inteligência de contratos (vazio nos apontamentos antigos)
+  gravidade       String    @default("atencao") // grave | atencao
+  confianca       String    @default("") // alta | media | baixa
+  evidencias      String    @default("[]") // JSON: [{ rotulo, valor, fonte }]
+  limitacoes      String    @default("")
+  regraVersao     Int       @default(1)
+  dadosDe         DateTime? // data de referência dos dados usados
+  ultimaVezEm     DateTime? // última execução em que a situação continuava
+  cessouEm        DateTime? // a situação deixou de aparecer nos dados (não encerra o apontamento)
 
   @@unique([prefeituraId, chaveUnica])
   @@index([prefeituraId, status])
   @@map("fin_apontamento")
+}
+
+// ---------- Inteligência de contratos e despesas públicas (só fontes públicas) ----------
+
+// Contrato como publicado no PNCP. O vínculo com o contrato do portal da transparência é conferido e fica com o motivo.
+model ContratoPncp {
+  id               Int       @id @default(autoincrement())
+  prefeituraId     String
+  numeroControle   String // 22934889000117-2-000001/2025
+  numeroCompra     String    @default("")
+  orgaoCnpj        String
+  ano              Int // ano e sequencial do contrato NO PNCP (formam o endereço)
+  sequencial       Int
+  numero           String // número do contrato, como o órgão informou
+  processo         String    @default("")
+  tipo             String    @default("")
+  categoria        String    @default("")
+  receita          Boolean   @default(false)
+  objeto           String
+  unidade          String    @default("")
+  fornecedorDoc    String
+  fornecedorNome   String
+  valorInicial     BigInt
+  valorGlobal      BigInt
+  valorAcumulado   BigInt?
+  assinatura       DateTime?
+  inicio           DateTime?
+  fim              DateTime?
+  publicadoEm      DateTime?
+  atualizadoNaFonte DateTime?
+  detalhesLidosDe  DateTime? // atualizadoNaFonte de quando termos e documentos foram lidos (null = ler)
+  contratoId       Int? // contrato do portal da transparência
+  vinculo          String    @default("nao_confirmado") // confirmado | nao_confirmado
+  vinculoMotivo    String    @default("")
+  coletadoEm       DateTime  @default(now())
+
+  @@unique([prefeituraId, numeroControle])
+  @@index([prefeituraId, contratoId])
+  @@index([prefeituraId, fornecedorDoc])
+  @@map("fin_contrato_pncp")
+}
+
+// Termo aditivo, apostilamento ou rescisão publicado
+model TermoContrato {
+  id                Int       @id @default(autoincrement())
+  prefeituraId      String
+  fonte             String // pncp
+  origemRef         String // identificador na fonte
+  contratoPncpId    Int
+  numero            String
+  tipo              String
+  objeto            String    @default("")
+  fundamento        String    @default("")
+  acrescimoSupressao Boolean  @default(false)
+  mudaVigencia      Boolean   @default(false)
+  mudaFornecedor    Boolean   @default(false)
+  valorAcrescido    BigInt?
+  valorGlobal       BigInt?
+  prazoDias         Int?
+  assinatura        DateTime?
+  inicio            DateTime?
+  fim               DateTime?
+  publicadoEm       DateTime?
+  excluido          Boolean   @default(false)
+  coletadoEm        DateTime  @default(now())
+
+  @@unique([prefeituraId, fonte, origemRef])
+  @@index([prefeituraId, contratoPncpId])
+  @@map("fin_termo_contrato")
+}
+
+// Item da contratação (quantidade, unidade e preço unitário) publicado no PNCP: base da comparação de preços
+model ItemContratacao {
+  id              Int       @id @default(autoincrement())
+  prefeituraId    String
+  numeroCompra    String
+  item            Int
+  sequencial      Int       @default(0) // resultado do item (um item pode ter mais de um fornecedor)
+  descricao       String
+  unidade         String
+  quantidade      String // decimal em texto, como publicado
+  valorUnitario   String // decimal em texto (a fonte usa até 4 casas)
+  fornecedorDoc   String    @default("")
+  data            DateTime?
+  coletadoEm      DateTime  @default(now())
+
+  @@unique([prefeituraId, numeroCompra, item, sequencial])
+  @@index([prefeituraId, fornecedorDoc])
+  @@map("fin_item_contratacao")
+}
+
+// Documento público: guarda o endereço, a prova de integridade e o texto por página (CPF mascarado antes de gravar)
+model DocumentoPublico {
+  id            Int       @id @default(autoincrement())
+  prefeituraId  String
+  fonte         String // pncp | portal
+  url           String
+  titulo        String    @default("")
+  tipo          String    @default("")
+  contratoId    Int?
+  contratoPncpId Int?
+  publicadoEm   DateTime?
+  listadoEm     DateTime  @default(now())
+  situacao      String    @default("listado") // listado | lido | sem_texto | falha
+  erro          String    @default("")
+  tentativas    Int       @default(0)
+  baixadoEm     DateTime?
+  sha256        String    @default("")
+  bytes         Int       @default(0)
+  metodo        String    @default("") // texto | ocr
+  confianca     String    @default("") // alta | media | baixa
+  paginas       String    @default("[]") // JSON: texto de cada página
+  extracao      String    @default("[]") // JSON: [{ campo, valor, pagina, confianca, trecho }]
+  conferidoPor  String?
+  conferidoEm   DateTime?
+
+  @@unique([prefeituraId, url])
+  @@index([prefeituraId, contratoId])
+  @@index([prefeituraId, contratoPncpId])
+  @@map("fin_documento_publico")
+}
+
+// O que mudou nas fontes: só se acrescenta
+model AlteracaoRegistro {
+  id           Int      @id @default(autoincrement())
+  prefeituraId String
+  identificadaEm DateTime @default(now())
+  coletaId     Int?
+  fonte        String
+  entidade     String // contrato | empenho | pncp | termo | documento | apontamento
+  entidadeId   String
+  contratoId   Int?
+  tipo         String // novo | alterado | sumiu | voltou
+  campo        String   @default("")
+  anterior     String   @default("")
+  novo         String   @default("")
+  evidencia    String   @default("")
+
+  @@index([prefeituraId, identificadaEm])
+  @@index([prefeituraId, contratoId])
+  @@map("fin_alteracao")
+}
+
+// Decisão humana sobre a ligação contrato x empenho; vale mais que a dedução automática
+model VinculoDecisao {
+  prefeituraId String
+  contratoId   Int
+  empenhoId    Int
+  decisao      String // confirmado | recusado
+  motivo       String
+  por          String
+  quando       DateTime @default(now())
+
+  @@id([prefeituraId, contratoId, empenhoId])
+  @@map("fin_vinculo_decisao")
+}
+
+// Par de contratos parecidos. "justificavel" só nasce de revisão humana com o documento que comprova.
+model SemelhancaContrato {
+  id            Int       @id @default(autoincrement())
+  prefeituraId  String
+  contratoAId   Int // sempre o menor id
+  contratoBId   Int
+  classificacao String // conferencia | sobreposicao | insuficiente
+  textoBp       Int // semelhança do objeto em pontos-base
+  sinais        String    @default("[]") // JSON: elementos que justificaram o alerta
+  primeiraVezEm DateTime  @default(now())
+  ultimaVezEm   DateTime  @default(now())
+  revisao       String    @default("") // justificavel | mantida
+  revisaoTexto  String    @default("")
+  revisaoPor    String?
+  revisaoEm     DateTime?
+
+  @@unique([prefeituraId, contratoAId, contratoBId])
+  @@map("fin_semelhanca_contrato")
+}
+
+// Registro em cadastro federal de sanções (CEIS e CNEP), só dos fornecedores do município
+model SancaoFornecedor {
+  id           Int       @id @default(autoincrement())
+  prefeituraId String
+  cadastro     String // CEIS | CNEP
+  codigo       String
+  documento    String
+  nome         String
+  categoria    String
+  inicio       DateTime?
+  fim          DateTime?
+  orgao        String    @default("")
+  uf           String    @default("")
+  esfera       String    @default("")
+  abrangencia  String    @default("")
+  fundamento   String    @default("")
+  processo     String    @default("")
+  coletadoEm   DateTime  @default(now())
+  sumiuEm      DateTime? // deixou de constar no cadastro
+
+  @@unique([prefeituraId, cadastro, codigo, documento])
+  @@index([prefeituraId, documento])
+  @@map("fin_sancao_fornecedor")
+}
+
+// Situação de cada fonte nova: falha aqui não derruba a coleta principal
+model FonteColeta {
+  prefeituraId   String
+  fonte          String // pncp | pncp_detalhes | sancoes | documentos
+  ultimaTentativa DateTime?
+  ultimoSucesso  DateTime?
+  falhasSeguidas Int       @default(0)
+  erro           String    @default("")
+  dadosAte       DateTime? // até que data de atualização da fonte já foi lido (coleta incremental)
+  resumo         String    @default("{}")
+
+  @@id([prefeituraId, fonte])
+  @@map("fin_fonte_coleta")
 }
 
 // ---------- Gestão $$$: auditoria por secretaria (cobrança em reunião) ----------

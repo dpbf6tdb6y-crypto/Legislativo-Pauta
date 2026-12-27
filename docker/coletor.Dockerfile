@@ -10,6 +10,9 @@ ENV PLAYWRIGHT_CANAL=chromium \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
     FIN_DADOS_DIR=/dados
 
+# Leitura local de documentos digitalizados (OCR em português) e conversão de PDF em imagem.
+RUN apt-get update && apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-por poppler-utils && rm -rf /var/lib/apt/lists/*
+
 COPY package.json package-lock.json ./
 COPY prisma ./prisma
 RUN npm ci --ignore-scripts && npx prisma generate

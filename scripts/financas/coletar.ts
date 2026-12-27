@@ -4,6 +4,7 @@
 //   npx tsx scripts/financas/coletar.ts --inicial             primeira carga: ano todo + folha do mês mais recente
 //   npx tsx scripts/financas/coletar.ts --so folha --folha 2026/10
 //   npx tsx scripts/financas/coletar.ts --so contratos,despesa
+//   npx tsx scripts/financas/coletar.ts --so publicas         só PNCP, sanções e documentos (com a chave ligada)
 //   npx tsx scripts/financas/coletar.ts --ano 2025            outro exercício
 //   npx tsx scripts/financas/coletar.ts --historico 2020-2025 anos fechados: receita, despesa, natureza, função e SICONFI
 import { executarColeta, type OpcoesColeta } from '../../lib/financas/coleta/executar';
@@ -63,6 +64,7 @@ async function main() {
     contratos: quer('contratos'),
     restos: quer('restos'),
     retencoes: quer('retencoes'),
+    fontesPublicas: quer('publicas'),
     completa: inicial || domingo,
   };
   console.log(`coleta ${prefeitura}: ${JSON.stringify(op)}`);

@@ -51,7 +51,7 @@ export async function problemasDosPontos(db: DbPrefeitura, pontos: (PontoLigado 
 
 /** Cada apontamento da auditoria interna com a sua origem e fase. O encaminhado pela Hoje usa o registro do próprio risco. */
 export async function problemasDosApontamentos(
-  db: DbPrefeitura, apontamentos: { id: number; chaveUnica: string; regraCodigo: string; resumo: string; criadoEm: Date }[],
+  db: DbPrefeitura, apontamentos: { id: number; chaveUnica: string; regraCodigo: string; resumo: string; criadoEm: Date; gravidade?: string }[],
   regra: (codigo: string) => { titulo: string; baseLegal: string } | undefined,
 ): Promise<Map<number, Problema>> {
   const prefixo = `${CODIGO_ENCAMINHADO}:`;
@@ -68,7 +68,7 @@ export async function problemasDosApontamentos(
         chave, titulo: a.resumo.slice(0, 200), gravidade: 'atencao', origem: 'sistema', data: diaDe(a.criadoEm), quem: 'Sistema', texto: 'Levantado pelo sistema.',
       }))
       : await garantirProblema(db, {
-        chave, titulo: r?.titulo ?? a.regraCodigo, gravidade: 'atencao', origem: 'sistema', baseLegal: r?.baseLegal ?? '',
+        chave, titulo: r?.titulo ?? a.regraCodigo, gravidade: a.gravidade === 'grave' ? 'grave' : 'atencao', origem: 'sistema', baseLegal: r?.baseLegal ?? '',
         data: diaDe(a.criadoEm), quem: 'Sistema', texto: 'Levantado pelo sistema.',
       }));
   }

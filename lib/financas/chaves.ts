@@ -6,6 +6,8 @@ export const CHAVES_PADRAO: Record<string, { padrao: boolean; descricao: string 
   coleta_automatica: { padrao: true, descricao: 'Coleta diária do portal (02:30)' },
   orcamento: { padrao: true, descricao: 'Módulo Orçamento e metas' },
   contratos: { padrao: true, descricao: 'Módulo Contratos' },
+  inteligencia_contratos: { padrao: true, descricao: 'Inteligência de contratos (visão geral, semelhantes, riscos, fornecedores, qualidade e histórico)' },
+  coleta_fontes_publicas: { padrao: false, descricao: 'Coleta noturna no PNCP, no CEIS/CNEP e dos documentos públicos dos contratos' },
   folha: { padrao: true, descricao: 'Módulo Pessoal (folha por servidor, sem nomes)' },
   folha_nomes: { padrao: false, descricao: 'Mostrar o nome do servidor na folha (só prefeito, controlador, RH e auditor)' },
   conferir_antes_de_assinar: { padrao: true, descricao: 'Tela Conferir antes de assinar' },

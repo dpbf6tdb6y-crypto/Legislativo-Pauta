@@ -4,7 +4,13 @@
 import { dbDa, type DbPrefeitura } from '@/lib/financas/db';
 import { brl, pctBp } from '@/lib/financas/dinheiro';
 import { carregarExecucao, carregarReceita, carregarRREO } from '@/lib/financas/painel/carregar';
+import { REGRAS_CONTRATOS } from '@/lib/financas/contratos/regras';
+import { registrarMudancas, type Mudanca } from '@/lib/financas/contratos/historico';
+import { dataDosDados } from '@/lib/financas/contratos/dados';
 import { coberturaCreditos, pagoContraReceita, prazoRREO, dividaLRF, equilibrioLOA, resumoRREO, tempoDecorridoBp } from '@/lib/financas/painel/fiscal';
+
+/** Um dado que sustenta o apontamento, com a fonte de onde veio. */
+export interface Evidencia { rotulo: string; valor: string; fonte: string }
 
 export interface Achado {
   chaveUnica: string;
@@ -12,6 +18,11 @@ export interface Achado {
   entidadeId: string;
   resumo: string;
   valorEncontrado: string;
+  /** só quando difere da gravidade da regra */
+  gravidade?: 'grave' | 'atencao';
+  confianca?: 'alta' | 'media' | 'baixa';
+  evidencias?: Evidencia[];
+  limitacoes?: string;
 }
 
 export interface DefRegra {
@@ -22,6 +33,16 @@ export interface DefRegra {
   parametrosPadrao: Record<string, number | string | null>;
   /** parâmetros que precisam ser informados por uma pessoa antes de aprovar */
   exigeParametro?: string[];
+  /** muda quando o cálculo ou o fundamento muda: a regra aprovada em outra versão para até nova aprovação (padrão 1) */
+  versao?: number;
+  gravidade?: 'grave' | 'atencao';
+  fonteJuridica?: string;
+  vigenteDesde?: string;
+  condicoes?: string;
+  dadosNecessarios?: string;
+  excecoes?: string;
+  /** motivo de a regra não poder ser avaliada agora (fonte nunca lida). "Sem dado" não é "em ordem". */
+  semDados?(db: DbPrefeitura): Promise<string | null>;
   avaliar(db: DbPrefeitura, p: Record<string, any>): Promise<Achado[]>;
 }
 
@@ -556,7 +577,17 @@ export const REGRAS: DefRegra[] = [
       }];
     },
   },
+  // ---- Inteligência de contratos e despesas públicas (lib/financas/contratos/regras.ts)
+  ...REGRAS_CONTRATOS,
 ];
+
+export const versaoDa = (def: DefRegra) => def.versao ?? 1;
+
+/** Tudo o que a pessoa lê antes de decidir: é guardado junto com a decisão. */
+export const definicaoDa = (d: DefRegra) => ({
+  titulo: d.titulo, versao: versaoDa(d), gravidade: d.gravidade ?? 'atencao', baseLegal: d.baseLegal, fonteJuridica: d.fonteJuridica ?? '', vigenteDesde: d.vigenteDesde ?? '',
+  metodo: d.descricao, condicoes: d.condicoes ?? '', dadosNecessarios: d.dadosNecessarios ?? '', excecoes: d.excecoes ?? '',
+});
 
 /** Garante que as regras existem no banco da prefeitura (como "proposta"). */
 export async function registrarRegras(prefeituraId: string) {
@@ -577,24 +608,56 @@ export async function previaRegra(prefeituraId: string, codigo: string) {
   return achados;
 }
 
-/** Roda as regras APROVADAS e grava apontamentos novos (não duplica). */
-export async function executarRegras(prefeituraId: string) {
+/**
+ * Roda as regras APROVADAS e grava apontamentos novos (não duplica). O que continua aparecendo tem a data e os números
+ * atualizados, com o valor anterior no histórico; o que deixou de aparecer é marcado, mas nunca encerrado sozinho.
+ */
+export async function executarRegras(prefeituraId: string, coletaId: number | null = null) {
   await registrarRegras(prefeituraId);
   const db = dbDa(prefeituraId);
   const regras = await db.regra.findMany({ where: { estado: 'aprovada' } });
   const res: Record<string, number> = {};
+  const aguardandoAprovacao: string[] = [], semDados: Record<string, string> = {};
+  const agora = new Date();
+  const dadosDe = await dataDosDados(db);
   for (const reg of regras) {
     const def = REGRAS.find((r) => r.codigo === reg.codigo);
     if (!def) continue;
+    // o programa mudou a regra depois da aprovação: espera o controlador aprovar a versão nova
+    if (reg.versaoAprovada !== versaoDa(def)) { aguardandoAprovacao.push(reg.codigo); continue; }
+    const falta = await def.semDados?.(db);
+    if (falta) { semDados[reg.codigo] = falta; continue; }
     const achados = await def.avaliar(db, JSON.parse(reg.parametros));
+    const antigos = new Map((await db.apontamento.findMany({ where: { regraCodigo: reg.codigo } })).map((a) => [a.chaveUnica, a]));
+    const mudancas: Mudanca[] = [];
+    const vistos = new Set<string>();
     let novos = 0;
-    for (const a of achados) {
-      const ja = await db.apontamento.findFirst({ where: { chaveUnica: a.chaveUnica } });
-      if (ja) continue;
-      await db.apontamento.create({ data: { prefeituraId, regraCodigo: reg.codigo, ...a } });
-      novos++;
+    for (const { evidencias, limitacoes, confianca, gravidade, ...a } of achados) {
+      if (vistos.has(a.chaveUnica)) continue;
+      vistos.add(a.chaveUnica);
+      const extra = { evidencias: JSON.stringify(evidencias ?? []), limitacoes: limitacoes ?? '', confianca: confianca ?? '', gravidade: gravidade ?? def.gravidade ?? 'atencao', regraVersao: versaoDa(def), dadosDe, ultimaVezEm: agora, cessouEm: null };
+      const ja = antigos.get(a.chaveUnica) ?? (await db.apontamento.findFirst({ where: { chaveUnica: a.chaveUnica } }));
+      if (!ja) {
+        await db.apontamento.create({ data: { prefeituraId, regraCodigo: reg.codigo, ...a, ...extra } });
+        novos++;
+        continue;
+      }
+      const contratoId = ja.entidade === 'contrato' ? Number(ja.entidadeId) : null;
+      if (ja.cessouEm) mudancas.push({ entidade: 'apontamento', entidadeId: String(ja.id), contratoId, tipo: 'voltou', campo: reg.codigo, novo: a.valorEncontrado });
+      // o que uma pessoa já classificou fica com os números que ela viu; a mudança vai para o histórico
+      const mudou = ja.valorEncontrado !== a.valorEncontrado;
+      const jaRegistrada = mudou && ja.status !== 'para_analise'
+        ? (await db.alteracaoRegistro.findFirst({ where: { entidade: 'apontamento', entidadeId: String(ja.id), tipo: 'alterado' }, orderBy: { id: 'desc' } }))?.novo === a.valorEncontrado : false;
+      if (mudou && !jaRegistrada) mudancas.push({ entidade: 'apontamento', entidadeId: String(ja.id), contratoId, tipo: 'alterado', campo: reg.codigo, anterior: ja.valorEncontrado, novo: a.valorEncontrado, evidencia: ja.resumo });
+      await db.apontamento.updateMany({ where: { id: ja.id }, data: ja.status === 'para_analise' ? { resumo: a.resumo, valorEncontrado: a.valorEncontrado, ...extra } : { ultimaVezEm: agora, cessouEm: null } });
     }
+    for (const [chave, a] of antigos) {
+      if (vistos.has(chave) || a.cessouEm) continue;
+      await db.apontamento.updateMany({ where: { id: a.id }, data: { cessouEm: agora } });
+      mudancas.push({ entidade: 'apontamento', entidadeId: String(a.id), contratoId: a.entidade === 'contrato' ? Number(a.entidadeId) : null, tipo: 'sumiu', campo: reg.codigo, anterior: a.valorEncontrado });
+    }
+    await registrarMudancas(db, 'regras', coletaId, mudancas);
     res[reg.codigo] = novos;
   }
-  return { aprovadas: regras.length, novosApontamentos: res };
+  return { aprovadas: regras.length, novosApontamentos: res, aguardandoAprovacao, semDados };
 }

@@ -141,6 +141,8 @@ export function lerContratosXml(conteudo: string): ContratoC[] {
   return itens.map((c: any) => {
     const pn = txt(c.ContratoProcessoNumero);
     const pa = txt(c.ContratoProcessoAno);
+    const numAno = (n: string, a: string) => (n && Number(n) !== 0 ? `${n}/${a}` : '');
+    const temDoc = txt(c.ContratoPossuiDocumento);
     return {
       idOrigem: Number(txt(c.ContratoId)),
       numero: txt(c.ContratoNumero),
@@ -159,6 +161,11 @@ export function lerContratosXml(conteudo: string): ContratoC[] {
       modalidade: txt(c.ContratoLicitacaoModalidade),
       fornecedorDoc: txt(c.ContratoFornecedorDoc).replace(/\D/g, ''),
       fornecedorNome: txt(c.ContratoFornecedorRazao) || txt(c.ContratoFornecedorNome),
+      execucaoInicio: data(txt(c.ContratoExecucaoDataIni)),
+      execucaoFim: data(txt(c.ContratoExecucaoDataFim)),
+      edital: numAno(txt(c.ContratoEditalNumero), txt(c.ContratoEditalAno)),
+      licitacao: numAno(txt(c.ContratoLicitacaoNumero), txt(c.ContratoLicitacaoAno)),
+      possuiDocumento: temDoc === '1' ? true : temDoc === '0' ? false : null,
     };
   });
 }

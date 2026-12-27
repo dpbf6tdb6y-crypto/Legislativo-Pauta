@@ -15,12 +15,15 @@ const MODELOS_FINANCEIROS = new Set([
   'ParametroCompliance', 'PrazoTribunal', 'ComprovacaoCaixa', 'ProblemaCompliance', 'ProblemaEvento',
   'ResponsavelSecretaria', 'PontoAuditoria', 'EventoAuditoria', 'ReuniaoSecretaria',
   'DocumentoAssinatura', 'EventoDocumento', 'AnexoDocumento', 'RelatorioAuditoria',
+  'RegraDecisao', 'ContratoPncp', 'TermoContrato', 'ItemContratacao', 'DocumentoPublico', 'AlteracaoRegistro', 'VinculoDecisao', 'SemelhancaContrato', 'SancaoFornecedor', 'FonteColeta',
   'Projeto', 'ProjetoSecretaria', 'EtapaProjeto', 'EventoProjeto', 'VinculoProjeto', 'RiscoProjeto', 'IndicadorProjeto', 'LeituraIndicador',
 ]);
 // histórico que não se apaga nem se reescreve: só entra registro novo
 const SO_ACRESCENTA: Record<string, Set<string>> = {
   ProblemaEvento: new Set(['update', 'updateMany', 'upsert', 'delete', 'deleteMany']),
   ProblemaCompliance: new Set(['delete', 'deleteMany']),
+  AlteracaoRegistro: new Set(['update', 'updateMany', 'upsert', 'delete', 'deleteMany']),
+  RegraDecisao: new Set(['update', 'updateMany', 'upsert', 'delete', 'deleteMany']),
 };
 const LEITURA_ESCRITA_EM_MASSA = new Set([
   'findMany', 'findFirst', 'findFirstOrThrow', 'count', 'aggregate', 'groupBy', 'updateMany', 'deleteMany',

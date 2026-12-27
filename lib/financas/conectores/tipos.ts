@@ -132,6 +132,12 @@ export interface ContratoC {
   modalidade: string;
   fornecedorDoc: string;
   fornecedorNome: string;
+  execucaoInicio?: Date | null;
+  execucaoFim?: Date | null;
+  edital?: string; // 53/2025
+  licitacao?: string;
+  /** null = a fonte não informa */
+  possuiDocumento?: boolean | null;
 }
 
 export interface ReceitaContaMesC {
