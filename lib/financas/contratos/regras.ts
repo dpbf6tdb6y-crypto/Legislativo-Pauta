@@ -48,13 +48,14 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC01', versao: 1, gravidade: 'grave', titulo: 'Pago aparentemente acima do valor atualizado do contrato',
     baseLegal: 'Lei 14.133/2021, arts. 92, V, 124 e 125; Lei 4.320/1964, arts. 62 e 63', fonteJuridica: LEI, vigenteDesde: '2021-04-01',
-    descricao: 'Soma o que foi pago (líquido mais descontos) nos empenhos com vínculo confirmado e compara com o valor atual do contrato no portal.',
+    descricao: 'Soma o que foi pago (líquido mais descontos) nos empenhos com vínculo confirmado e compara com o valor atual do contrato no portal. Quando o contrato foi renovado e o pago cabe na soma dos períodos, fica como atenção: o portal nem sempre soma as renovações.',
     condicoes: 'Contrato com valor informado e empenhos de vínculo confirmado.', dadosNecessarios: 'Valor atual, pagamentos e descontos.', excecoes: 'Reajuste ou aditivo ainda não refletido no cadastro do portal; contrato por estimativa.',
-    parametrosPadrao: { toleranciaPct: 0 },
+    parametrosPadrao: { toleranciaPct: 1 },
     async avaliar(db, p) {
       return (await base(db)).filter((c) => c.valorAtual > 0n && !c.pncp?.receita && !/LEIL/i.test(c.modalidade) && c.conc.confirmado.pago * 10000n > c.valorAtual * BigInt(10000 + Math.round(Number(p.toleranciaPct ?? 0) * 100))).map((c) => doContrato(c, 'IC01', {
+        gravidade: vezesDoPrazo(c) > 1 && c.conc.confirmado.pago * 100n <= c.valorAtual * BigInt(Math.round(vezesDoPrazo(c) * 100)) ? 'atencao' : undefined,
         resumo: `${nome(c)}: pago ${brl(c.conc.confirmado.pago)}, acima do valor atual de ${brl(c.valorAtual)}`, valorEncontrado: brl(c.conc.confirmado.pago - c.valorAtual), confianca: 'media',
-        evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual), c.valorPelosItens ? 'itens da página do contrato no portal' : PORTAL), ev('Empenhado', brl(c.conc.confirmado.empenhado)), ev('Pago', brl(c.conc.confirmado.pago)), ev('Empenhos', c.conc.confirmado.empenhos ? c.empenhos.filter((e) => e.certeza === 'alta').map((e) => e.numero).slice(0, 20).join(', ') : '')],
+        evidencias: [ev('Valor inicial', brl(c.valorInicial)), ev('Valor atual', brl(c.valorAtual), c.valorPelosItens ? 'itens da página do contrato no portal' : PORTAL), ev('Empenhado', brl(c.conc.confirmado.empenhado)), ev('Pago', brl(c.conc.confirmado.pago)), ...(vezesDoPrazo(c) > 1 ? [ev('Prazo', `${vezesDoPrazo(c).toFixed(1).replace('.', ',')} vezes o original`, 'cálculo pela vigência')] : []), ev('Empenhos', c.conc.confirmado.empenhos ? c.empenhos.filter((e) => e.certeza === 'alta').map((e) => e.numero).slice(0, 20).join(', ') : '')],
         limitacoes: ['Um aditivo ou reajuste pode não estar no cadastro do portal.', ...c.conc.limitacoes].join(' '),
       }));
     },

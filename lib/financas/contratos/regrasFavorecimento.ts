@@ -8,12 +8,12 @@ import type { SocioC } from '@/lib/financas/conectores/receita';
 import { CNPJ_MUNICIPIO } from './fontes';
 import { anoInicial, anosComEmpenhos, emLotes, fonteLida, type ContratoCompleto } from './dados';
 import { ehContratacaoDireta, ehObra } from './legal';
-import { base, data, doContrato, ev, LEI, nome } from './regras';
+import { base, data, doContrato, ev, LEI, nome, vezesDoPrazo } from './regras';
 import { ehPublicaOuConcessionaria, normalizar } from './texto';
 
 const DIA = 86400000, RECEITA = 'Cadastro do CNPJ (Receita Federal)', PNCP = 'PNCP';
 const soma = <T,>(xs: T[], f: (x: T) => bigint) => xs.reduce((s, x) => s + f(x), 0n);
-const ENTIDADE_DE_MUNICIPIOS = /FRENTE NACIONAL D|ASSOC\w* ?\.? ?(DOS |DE |MINEIRA DE )?MUNICIP|CONFEDERACAO NACIONAL D\w+ MUNICIP|\bAMIG\b/, SISTEMA_S = /^SERVICO (NACIONAL|SOCIAL|DE APOIO)/;
+const ENTIDADE_DE_MUNICIPIOS = /FRENTE NACIONAL D|ASSOC\w* ?\.? ?(DOS |DE |MINEIRA DE )?MUNIC(IP| )|GRANBEL|CONFEDERACAO NACIONAL D\w+ MUNICIP|\bAMIG\b|CAIXA ESCOLAR|^ESCOLA MUNICIPAL|^FUNDO (DE|MUNICIPAL|ESTADUAL)/, SISTEMA_S = /^SERVICO (NACIONAL|SOCIAL|DE APOIO)/;
 const linha = (c: ContratoCompleto): Evidencia => ev(`${c.numero}/${c.ano}, ${data(c.assinatura)}`, `${brl(c.valorAtual)} · ${c.modalidade || 'modalidade não informada'} · ${c.objeto.slice(0, 140)}`);
 const empresa = (c: { fornecedorDoc: string }) => /^\d{14}$/.test(c.fornecedorDoc);
 const processoDe = (c: ContratoCompleto) => c.processo || `contrato ${c.id}`;
@@ -23,7 +23,7 @@ const socioIgual = (s: SocioC) => (/^\*/.test(s.documento) ? `${normalizar(s.nom
 /** Despesas com publicidade pelo histórico do empenho ou pelo contrato. */
 export const falaDePublicidade = (t: string) => /\b(PUBLICIDADE|PUBLICITARI[AO]S?|PROPAGANDA|CAMPANHA INSTITUCIONAL|VEICULACAO)\b/.test(normalizar(t)) && !/\bPUBLICIDADE LEGAL\b/.test(normalizar(t));
 export const citaAtaExterna = (t: string) => /\b(ADESAO (A|AS|DA|DE) (ATA|REGISTRO)|ADESAO ARP|CARONA|ATA DE OUTRO ORGAO)\b/.test(normalizar(t));
-const citaInstrumento = (t: string) => /\b(TERMO DE (COLABORACAO|FOMENTO|CONVENIO|PARCERIA|COOPERACAO)|TERMO (COLABORACAO|FOMENTO)|CONVENIO|ACORDO DE COOPERACAO|CONTRATO|PARCERIA|CHAMAMENTO|LEI (MUNICIPAL )?N?O? ?\d|EMENDA)\b/.test(normalizar(t));
+const citaInstrumento = (t: string) => /\b(TERMO DE (COLABORACAO|FOMENTO|CONVENIO|PARCERIA|COOPERACAO)|TERMO (COLABORACAO|FOMENTO)|CONVENIO|ACORDO DE COOPERACAO|CONTRATO|PARCERIA|CHAMAMENTO|LEI (MUNICIPAL )?N?O? ?\d|RESOLUCAO|EMENDA)\b/.test(normalizar(t));
 
 /** Maior distância, em pontos percentuais, entre o que já foi pago e o prazo já decorrido. */
 export function adiantamento(c: { inicio: Date | null; fim: Date | null; valorAtual: bigint }, pags: { data: Date; valor: bigint }[]) {
@@ -146,7 +146,7 @@ export const REGRAS_FAVORECIMENTO: DefRegra[] = [
         const pags = c.empenhos.filter((e) => e.certeza === 'alta').flatMap((e) => e.pagamentos), a = adiantamento(c, pags);
         if (!a || a.dif < Number(p.pontos ?? 40) * 100 || a.pagoBp < Number(p.pagoMinimoPct ?? 40) * 100) return [];
         return [doContrato(c, 'IC21', {
-          resumo: `${nome(c)}: em ${data(a.data)} já estavam pagos ${pctBp(BigInt(a.pagoBp))} do valor, com ${pctBp(BigInt(a.prazoBp))} do prazo decorrido`, valorEncontrado: `${pctBp(BigInt(a.dif))} à frente`, confianca: 'baixa',
+          resumo: `${nome(c)}: em ${data(a.data)} já estavam pagos ${pctBp(BigInt(a.pagoBp))} do valor, com ${pctBp(BigInt(a.prazoBp))} do prazo decorrido`, valorEncontrado: `${pctBp(BigInt(a.dif))} à frente`, confianca: 'baixa', gravidade: vezesDoPrazo(c) > 1 ? 'atencao' : undefined, // contrato renovado: o portal nem sempre soma o valor dos períodos
           evidencias: [ev('Objeto', c.objeto.slice(0, 300)), ev('Vigência', `${data(c.inicio)} a ${data(c.fim)}`), ev('Valor atualizado', brl(c.valorAtual)), ev('Pagamentos somados', `${pags.length}, ${brl(soma(pags, (x) => x.valor))}`)],
           limitacoes: 'O portal não publica os boletins de medição. O caso se resolve comparando cada pagamento com a medição assinada pelo fiscal.',
         })];
@@ -207,7 +207,7 @@ export const REGRAS_FAVORECIMENTO: DefRegra[] = [
   {
     codigo: 'IC24', versao: 1, gravidade: 'atencao', titulo: 'Repasse a entidade sem o instrumento citado no empenho',
     baseLegal: 'Lei 13.019/2014, arts. 10, 24, 32, 38 e 63 a 71; Lei 4.320/1964, arts. 16 e 17', fonteJuridica: 'https://www.planalto.gov.br/ccivil_03/_ato2011-2014/2014/lei/l13019compilado.htm', vigenteDesde: '2017-01-01',
-    descricao: 'Soma por entidade e exercício os repasses a instituições sem fins lucrativos (elementos 3350 e 4450) cujo histórico não cita convênio, termo de colaboração ou de fomento, parceria, contrato ou lei.', condicoes: 'Total acima do valor mínimo.', dadosNecessarios: 'Elemento de despesa e histórico do empenho.', excecoes: 'Associação de municípios fica de fora; repasse previsto em lei específica.',
+    descricao: 'Soma por entidade e exercício os repasses a instituições sem fins lucrativos (elementos 3350 e 4450) cujo histórico não cita convênio, termo de colaboração ou de fomento, parceria, contrato, resolução ou lei.', condicoes: 'Total acima do valor mínimo.', dadosNecessarios: 'Elemento de despesa e histórico do empenho.', excecoes: 'Associação de municípios, caixa escolar e fundo público ficam de fora; repasse previsto em lei específica.',
     parametrosPadrao: { valorMinimoReais: 50000 },
     async avaliar(db, p) {
       const es = await db.empenho.findMany({ where: { ano: { gte: await anoInicial(db) }, OR: [{ contaDespesa: { startsWith: '3350' } }, { contaDespesa: { startsWith: '4450' } }] }, select: { id: true, numero: true, ano: true, data: true, credorDoc: true, credorNome: true, descricao: true, valor: true, anulado: true } });

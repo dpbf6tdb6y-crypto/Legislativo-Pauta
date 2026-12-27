@@ -29,6 +29,7 @@ export function pelaDespesaDoContrato(e: { data: Date; valor: bigint; descricao:
  * empenho vem 0/0), então ela é deduzida e o grau de certeza fica visível:
  *  - alta:  a página do contrato lista uma despesa com a data, o valor e o texto do empenho, e só um contrato do credor a lista
  *  - alta:  mesmo CNPJ + número/ano do contrato citado na descrição do empenho
+ *  - alta:  número/ano do contrato citado, assinado por outra filial da mesma empresa (mesma raiz do CNPJ)
  *  - alta:  mesmo CNPJ + processo ou edital citado na descrição, quando só um contrato do credor tem aquele número
  *  - media: só o texto (longo) da despesa coincide, num único contrato do credor
  *  - media: mesmo CNPJ + um único contrato desse credor vigente na data do empenho
@@ -43,6 +44,8 @@ export async function ligarContratosEmpenhos(db: DbPrefeitura, prefeituraId: str
     if (!c.fornecedorDoc) continue;
     porDoc.set(c.fornecedorDoc, [...(porDoc.get(c.fornecedorDoc) ?? []), c]);
   }
+  const porRaiz = new Map<string, typeof contratos>(); // filiais têm os mesmos 8 primeiros números do CNPJ
+  for (const c of contratos) if (/^\d{14}$/.test(c.fornecedorDoc)) porRaiz.set(c.fornecedorDoc.slice(0, 8), [...(porRaiz.get(c.fornecedorDoc.slice(0, 8)) ?? []), c]);
   const empenhos = await db.empenho.findMany({ select: { id: true, credorDoc: true, data: true, valor: true, contratoCitado: true, descricao: true } });
   const ligacoes: { prefeituraId: string; contratoId: number; empenhoId: number; certeza: string; motivo: string }[] = [];
   let alta = 0, media = 0, citadoSemCadastro = 0, pelaPagina = 0;
@@ -77,6 +80,12 @@ export async function ligarContratosEmpenhos(db: DbPrefeitura, prefeituraId: str
       const c = doCredor.find((x) => Number(x.numero) === n && x.ano === a);
       if (c) {
         ligacoes.push({ prefeituraId, contratoId: c.id, empenhoId: e.id, certeza: 'alta', motivo: `descrição cita contrato ${e.contratoCitado} e CNPJ confere` });
+        alta++;
+        continue;
+      }
+      const filial = /^\d{14}$/.test(e.credorDoc) ? (porRaiz.get(e.credorDoc.slice(0, 8)) ?? []).filter((x) => Number(x.numero) === n && x.ano === a && !recusados.has(`${x.id}|${e.id}`)) : [];
+      if (filial.length === 1) {
+        ligacoes.push({ prefeituraId, contratoId: filial[0].id, empenhoId: e.id, certeza: 'alta', motivo: `descrição cita contrato ${e.contratoCitado}, de outra filial da mesma empresa` });
         alta++;
         continue;
       }
