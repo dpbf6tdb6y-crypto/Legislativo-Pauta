@@ -36,8 +36,9 @@ export async function mudar(db: DbPrefeitura, chave: string, acao: Exclude<Acao,
 /** Uma cobrança nova: o problema passa a "Em análise", aguardando a secretaria. */
 export async function aoCriarPonto(db: DbPrefeitura, ponto: PontoLigado, por: string, agora = new Date()) {
   const chave = chaveDoPonto(ponto);
+  const ap = chave.startsWith('apontamento:') ? await db.apontamento.findFirst({ where: { id: Number(chave.slice(12)) }, select: { gravidade: true } }) : null;
   let pb = await garantirProblema(db, {
-    chave, titulo: ponto.titulo, gravidade: 'atencao', baseLegal: ponto.baseLegal,
+    chave, titulo: ponto.titulo, gravidade: ap?.gravidade === 'grave' ? 'grave' : 'atencao', baseLegal: ponto.baseLegal,
     // sugestões e apontamentos nascem de regra; o ponto aberto à mão é de quem o abriu
     origem: ponto.origem === 'manual' ? origemDoPerfil(ponto.criadoPorPerfil) : 'sistema',
     data: diaDe(agora), quem: ponto.origem === 'manual' ? por : 'Sistema', texto: 'Ponto levantado.',

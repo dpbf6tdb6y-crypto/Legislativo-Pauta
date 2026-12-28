@@ -2,8 +2,8 @@
 // SOMENTE LEITURA: abre telas públicas, aplica filtros e aciona exportações.
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright';
 import { centavos } from '@/lib/financas/dinheiro';
-import type { ComBruto, Conector, ContratoC, DespesaFuncaoMesC, DespesaNaturezaMesC, DespesaOrgaoMesC, EmpenhoC, FolhaLinhaC, FolhaMesC, ReceitaContaMesC, RestoPagarC, RetencaoC } from '../tipos';
-import { conferirEmpenho, lerContratosXml, lerDespesaFuncaoXml, lerDespesaNaturezaXml, lerDespesaOrgaoXml, lerEmpenhoHtml, lerReceitaXml, lerRestosAPagarXml, lerRetencoesHtml } from './leitores';
+import type { ComBruto, Conector, ContratoC, DetalheContratoC, DespesaFuncaoMesC, DespesaNaturezaMesC, DespesaOrgaoMesC, EmpenhoC, FolhaLinhaC, FolhaMesC, ReceitaContaMesC, RestoPagarC, RetencaoC } from '../tipos';
+import { conferirEmpenho, lerContratosXml, lerDespesaFuncaoXml, lerDespesaNaturezaXml, lerDespesaOrgaoXml, lerDetalheContratoHtml, lerEmpenhoHtml, lerReceitaXml, lerRestosAPagarXml, lerRetencoesHtml } from './leitores';
 
 const AGENTE = 'segov-gestao/1.0 (leitura de dados publicos)';
 
@@ -269,6 +269,25 @@ export class ConectorAbaco implements Conector {
     throw ultimoErro;
   }
 
+  enderecoContrato(idOrigem: number) {
+    return `${this.cfg.base}/wpinfocontrato?${idOrigem}`;
+  }
+
+  async detalheContrato(idOrigem: number): Promise<DetalheContratoC | null> {
+    let ultimoErro: unknown;
+    for (let tentativa = 0; tentativa < 3; tentativa++) {
+      try {
+        const r = await fetch(this.enderecoContrato(idOrigem), { headers: { 'User-Agent': AGENTE }, signal: AbortSignal.timeout(60_000) });
+        if (!r.ok) throw new Error(`HTTP ${r.status}`);
+        return lerDetalheContratoHtml(await r.text(), idOrigem);
+      } catch (err) {
+        ultimoErro = err;
+        await espera(2000 * (tentativa + 1));
+      }
+    }
+    throw ultimoErro;
+  }
+
   /** IDs internos dos empenhos de um mês, lidos da lista do portal (500 por página). */
   async idsEmpenhosDoMes(ano: number, mes: number, log?: (m: string) => void): Promise<{ ids: number[]; totalInformado: number }> {
     const t0 = Date.now();
@@ -311,10 +330,12 @@ export class ConectorAbaco implements Conector {
     for (let m = desdeMes; m <= ateMes; m++) {
       const r = await this.idsEmpenhosDoMes(opts.ano, m, opts.progresso);
       if (r.ids.length !== r.totalInformado) throw new Error(`lista de empenhos ${opts.ano}/${m} incompleta: ${r.ids.length} de ${r.totalInformado}`);
+      // mês fechado sem nenhum empenho: o portal em atualização mostra tudo em branco
+      if (r.totalInformado === 0 && (m < ateMes || opts.ano < hoje.getFullYear())) throw new Error(`lista de empenhos ${opts.ano}/${m} veio vazia: o portal pode estar em atualização`);
       ids.push(...r.ids);
     }
     const novos = ids.filter((i) => !conhecidos.has(i));
-    const fila = [...new Set([...novos, ...opts.idsParaReler])];
+    const fila = [...new Set([...novos, ...opts.idsParaReler])], listados = new Set(ids);
     opts.progresso?.(`empenhos a ler: ${novos.length} novos + ${opts.idsParaReler.length} com saldo em aberto`);
     let verificados = 0;
     let entregues = 0;
@@ -332,8 +353,12 @@ export class ConectorAbaco implements Conector {
           if (e) {
             await comLimite(opts.aoReceber(e), 120_000, `gravar empenho ${id}`);
             entregues++;
+            seguidas = 0;
+          } else {
+            // página em branco: um empenho apagado do portal é possível, vários seguidos são o portal fora do ar
+            seguidas++;
+            if (listados.has(id)) falhas.push(id);
           }
-          seguidas = 0;
         } catch {
           seguidas++;
           falhas.push(id); // tenta de novo na próxima coleta (não está gravado, então volta como "novo")

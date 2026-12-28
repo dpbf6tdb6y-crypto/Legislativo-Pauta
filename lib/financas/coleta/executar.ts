@@ -13,7 +13,11 @@ import { conciliar, type ResultadoConciliacao } from './conciliacao';
 import { conferirComOficial, conferirVisoes } from './conferenciaOficial';
 import { conferirListaContratos, conferirSomaReceita, conferirVolumeFolha } from './travas';
 import { executarRegras } from '@/lib/financas/regras/motor';
+import { atualizarSemelhancas, empenhoAntes, historicoEmpenho, prepararHistoricoContratos } from '@/lib/financas/contratos/processar';
+import { coletarFontesPublicas } from '@/lib/financas/contratos/coleta';
+import { coletarPaginasContratos } from '@/lib/financas/contratos/portal';
 import { chaveLigada } from '@/lib/financas/chaves';
+import { coletarAnteriores, conferirPortalNoAr } from './anteriores';
 
 export interface OpcoesColeta {
   ano: number;
@@ -35,6 +39,12 @@ export interface OpcoesColeta {
   log?: (m: string) => void;
   /** esperas entre as tentativas de abrir o navegador (padrão 30 s e 90 s) */
   esperasAbrirMs?: number[];
+  /** PNCP, sanções e documentos públicos (só com a chave coleta_fontes_publicas ligada) */
+  fontesPublicas?: boolean;
+  /** páginas dos contratos no portal: itens, despesas e anexos (quantas por coleta) */
+  paginasContratos?: number;
+  /** exercícios anteriores, em pedaços: até que ano voltar e por quantos minutos por coleta */
+  anteriores?: { desde?: number; minutos: number };
 }
 
 export function criarConector(pref: { id: string; conector: string; conectorConfig: string }): Conector {
@@ -66,7 +76,8 @@ async function guardarBrutos(db: DbPrefeitura, prefeituraId: string, coletaId: n
   }
 }
 
-async function gravarEmpenho(db: DbPrefeitura, prefeituraId: string, e: EmpenhoC) {
+async function gravarEmpenho(db: DbPrefeitura, prefeituraId: string, e: EmpenhoC, coletaId: number, cargaInicial: boolean) {
+  const antes = await empenhoAntes(db, e.idOrigem);
   const base = {
     numero: e.numero, data: e.data, ano: e.data.getUTCFullYear(), tipo: e.tipo, orgao: e.orgao, unidade: e.unidade,
     credorDoc: e.credorDoc, credorNome: e.credorNome, processo: e.processo, natureza: e.natureza,
@@ -88,6 +99,8 @@ async function gravarEmpenho(db: DbPrefeitura, prefeituraId: string, e: EmpenhoC
     if (e.pagamentos.length)
       await tx.pagamento.createMany({ data: e.pagamentos.map((x) => ({ prefeituraId, empenhoId: emp.id, idOrigem: x.idOrigem, numero: x.numero, data: x.data, valor: x.valor })) });
   }, TROCA);
+  // o histórico é um registro à parte: se falhar, o empenho já está gravado e a coleta segue
+  await historicoEmpenho(db, coletaId, antes, e, emp.id, cargaInicial).catch((err) => console.error(`histórico do empenho ${e.numero}: ${err?.message ?? err}`));
 }
 
 export async function executarColeta(prefeituraId: string, op: OpcoesColeta) {
@@ -268,7 +281,8 @@ async function coletarComTrava(
       await passo('contratos', async () => {
         const r = await con.contratos();
         await guardarBrutos(db, prefeituraId, coleta.id, con.nome, r.brutos);
-        conferirListaContratos(r.dados.length, await db.contrato.count());
+        conferirListaContratos(r.dados.length, await db.contrato.count({ where: { sumiuEm: null } }));
+        const registrar = await prepararHistoricoContratos(db, r.dados);
         for (const c of r.dados) {
           await db.contrato.upsert({
             where: { prefeituraId_idOrigem: { prefeituraId, idOrigem: c.idOrigem } },
@@ -276,7 +290,7 @@ async function coletarComTrava(
             update: c,
           });
         }
-        return { contratos: r.dados.length };
+        return { contratos: r.dados.length, ...(await registrar(coleta.id)) };
       });
 
     // a folha vem antes das etapas longas (empenhos, restos, retenções): a do mês mais recente não pode ficar para o fim de uma coleta que pode estourar o limite de tempo
@@ -338,7 +352,7 @@ async function coletarComTrava(
         const reler = doAno.filter((e) => e.aLiquidar !== BigInt(0) || e.aPagar !== BigInt(0) || e.inconsistencia !== null).map((e) => e.idOrigem);
         const r = await con.empenhosDoAno({
           ano: op.ano, idsConhecidos: doAno.map((e) => e.idOrigem), relistarAnoTodo: !!op.completa, idsParaReler: reler,
-          aoReceber: (e) => gravarEmpenho(db, prefeituraId, e), progresso: progressoParcial(`empenhos ${op.ano}`),
+          aoReceber: (e) => gravarEmpenho(db, prefeituraId, e, coleta.id, doAno.length === 0), progresso: progressoParcial(`empenhos ${op.ano}`),
         });
         const incoerentes = await db.empenho.count({ where: { ano: op.ano, inconsistencia: { not: null } } });
         if (incoerentes) log(`atenção: ${incoerentes} empenho(s) com valores que não fecham na própria fonte (gravados e marcados)`);
@@ -369,7 +383,7 @@ async function coletarComTrava(
             const id = fila[pos++];
             try {
               const e = await con.empenho(id);
-              if (e) await gravarEmpenho(db, prefeituraId, e);
+              if (e) await gravarEmpenho(db, prefeituraId, e, coleta.id, conhecidos.size === 0);
             } catch { falhas.push(id); }
             feitos++;
             if (feitos % 500 === 0) avisar(`restos: ${feitos}/${fila.length}`);
@@ -400,12 +414,13 @@ async function coletarComTrava(
         const avisar = progressoParcial(`retencoes ${op.ano}`);
         avisar(`retenções a ler: ${fila.length} pagamento(s) de ${pags.length}`);
         let pos = 0, feitos = 0, total = BigInt(0);
-        const falhas: string[] = [];
+        const falhas: string[] = [], noAr = conferirPortalNoAr(db, con);
         const trabalhador = async () => {
           while (pos < fila.length) {
             const id = fila[pos++];
             try {
               const itens = await con.retencoesDoPagamento(id);
+              if (!itens.length) await noAr();
               const soma = itens.reduce((s, x) => s + x.valor, BigInt(0));
               total += soma;
               await db.retencao.deleteMany({ where: { pagamentoIdOrigem: id } });
@@ -422,6 +437,13 @@ async function coletarComTrava(
         return { lidos: fila.length, retido: total.toString() };
       });
 
+    // por último, para nunca atrasar o que é do dia. A falha aqui fica registrada na própria fonte e não derruba a coleta.
+    if (op.paginasContratos)
+      await passo('paginas dos contratos', () => coletarPaginasContratos(db, prefeituraId, con, coleta.id, { max: op.paginasContratos, log }));
+    if (op.anteriores) {
+      const ate = Date.now() + op.anteriores.minutos * 60_000;
+      await passo('exercicios anteriores', () => coletarAnteriores(db, con, { desde: op.anteriores!.desde, ate, log, gravar: (e) => gravarEmpenho(db, prefeituraId, e, coleta.id, true) }));
+    }
   } finally {
     await con.fechar();
   }
@@ -486,9 +508,13 @@ async function coletarComTrava(
   });
 
   await passo('ligacoes contrato-empenho', () => ligarContratosEmpenhos(db, prefeituraId));
+  // fontes novas: a falha fica registrada na própria fonte e não muda o resultado da coleta principal
+  if (op.fontesPublicas && (await chaveLigada(prefeituraId, 'coleta_fontes_publicas')))
+    await passo('fontes publicas de contratos', () => coletarFontesPublicas(db, prefeituraId, coleta.id, { log, pasta: path.join(dadosDir(), prefeituraId) }));
+  await passo('contratos semelhantes', () => atualizarSemelhancas(db, prefeituraId));
   let conc: ResultadoConciliacao | null = null;
   await passo('conciliacao', async () => (conc = await conciliar(db, op.ano)));
-  await passo('regras', () => executarRegras(prefeituraId));
+  await passo('regras', () => executarRegras(prefeituraId, coleta.id));
 
   const divergente = (conc !== null && (conc as ResultadoConciliacao).divergencias > 0) || divergenciasOficiais > 0 || divergenciasVisoes > 0;
   const status = erros.length ? 'falha' : divergente ? 'divergencia' : 'ok';

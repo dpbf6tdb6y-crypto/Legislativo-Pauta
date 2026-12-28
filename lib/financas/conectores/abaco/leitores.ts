@@ -2,7 +2,7 @@
 import { XMLParser } from 'fast-xml-parser';
 import * as cheerio from 'cheerio';
 import { centavos } from '@/lib/financas/dinheiro';
-import type { ContratoC, DespesaFuncaoMesC, DespesaNaturezaMesC, DespesaOrgaoMesC, EmpenhoC, EventoC, ReceitaContaMesC, RestoPagarC, RetencaoC } from '../tipos';
+import type { ContratoC, DetalheContratoC, DespesaFuncaoMesC, DespesaNaturezaMesC, DespesaOrgaoMesC, EmpenhoC, EventoC, ReceitaContaMesC, RestoPagarC, RetencaoC } from '../tipos';
 
 export const MESES = ['TODOS', 'JANEIRO', 'FEVEREIRO', 'MARÇO', 'ABRIL', 'MAIO', 'JUNHO', 'JULHO', 'AGOSTO', 'SETEMBRO', 'OUTUBRO', 'NOVEMBRO', 'DEZEMBRO'];
 
@@ -141,6 +141,8 @@ export function lerContratosXml(conteudo: string): ContratoC[] {
   return itens.map((c: any) => {
     const pn = txt(c.ContratoProcessoNumero);
     const pa = txt(c.ContratoProcessoAno);
+    const numAno = (n: string, a: string) => (n && Number(n) !== 0 ? `${n}/${a}` : '');
+    const temDoc = txt(c.ContratoPossuiDocumento);
     return {
       idOrigem: Number(txt(c.ContratoId)),
       numero: txt(c.ContratoNumero),
@@ -159,6 +161,11 @@ export function lerContratosXml(conteudo: string): ContratoC[] {
       modalidade: txt(c.ContratoLicitacaoModalidade),
       fornecedorDoc: txt(c.ContratoFornecedorDoc).replace(/\D/g, ''),
       fornecedorNome: txt(c.ContratoFornecedorRazao) || txt(c.ContratoFornecedorNome),
+      execucaoInicio: data(txt(c.ContratoExecucaoDataIni)),
+      execucaoFim: data(txt(c.ContratoExecucaoDataFim)),
+      edital: numAno(txt(c.ContratoEditalNumero), txt(c.ContratoEditalAno)),
+      licitacao: numAno(txt(c.ContratoLicitacaoNumero), txt(c.ContratoLicitacaoAno)),
+      possuiDocumento: temDoc === '1' ? true : temDoc === '0' ? false : null,
     };
   });
 }
@@ -292,3 +299,30 @@ export function lerRetencoesHtml(html: string, pagamentoIdOrigem: number): Reten
     throw new Error(`pagamento ${pagamentoIdOrigem}: descontos somam ${soma}, a página informa ${centavos(total)} (quadro incompleto?)`);
   return itens;
 }
+
+/**
+ * Página do contrato (wpinfocontrato). O portal manda itens, despesas e anexos no campo escondido GXState (JSON)
+ * e o navegador monta as tabelas a partir dele: por isso as tabelas parecem vazias no HTML.
+ */
+export function lerDetalheContratoHtml(html: string, idOrigem: number): DetalheContratoC | null {
+  const bruto = cheerio.load(html)('input[name="GXState"]').attr('value');
+  if (!bruto) throw new Error(`contrato ${idOrigem}: página sem os dados do contrato`);
+  const g = JSON.parse(bruto) as Record<string, unknown>;
+  const de = (k: string) => (Array.isArray(g[k]) ? (g[k] as Record<string, unknown>[]) : []);
+  if (!('vLISTASDTCONTRATOITEM' in g) && !('vLISTASDTCONTRATODOTACAO' in g)) throw new Error(`contrato ${idOrigem}: a página mudou de formato`);
+  const itens = de('vLISTASDTCONTRATOITEM'), dots = de('vLISTASDTCONTRATODOTACAO');
+  const outro = [...itens.map((i) => i.ContratoItemContratoId), ...dots.map((d) => d.ContratoDotContratoId)].find((x) => Number(x) !== idOrigem);
+  if (outro !== undefined) throw new Error(`contrato ${idOrigem}: a página trouxe dados do contrato ${outro} (descartada)`);
+  return {
+    itens: itens.map((i) => ({
+      idOrigem: Number(i.ContratoItemId), descricao: txt(i.ContratoItemDsc), grupo: txt(i.ContratoItemGrupoDsc), qtdAnterior: txt(i.ContratoItemQtdAnt), qtdAtual: txt(i.ContratoItemQtd),
+      unitarioAnterior: txt(i.ContratoItemValorAnt), unitarioAtual: txt(i.ContratoItemValor), totalAnterior: centavos(txt(i.ContratoItemValorTotalAnt)), totalAtual: centavos(txt(i.ContratoItemValorTotal)),
+    })),
+    dotacoes: dots.flatMap((d) => {
+      const quando = data(txt(d.ContratoDotData));
+      return quando ? [{ idOrigem: Number(d.ContratoDotId), data: quando, valor: centavos(txt(d.ContratoDotVlr)), descricao: txt(d.ContratoDotDsc), orgao: txt(d.ContratoDotOrgNome), unidade: txt(d.ContratoDotUnidNome), elemento: txt(d.ContratoDotElemento) }] : [];
+    }),
+    anexos: de('vSDTANEXO').map((a) => ({ idOrigem: Number(a.AnexoId), data: data(txt(a.AnexoData)), titulo: txt(a.AnexoDescricao) || txt(a.AnexoNome), tipo: ROTULO_ANEXO[txt(a.AnexoTipo)] ?? txt(a.AnexoTipo) })),
+  };
+}
+const ROTULO_ANEXO: Record<string, string> = { CONTRATO: 'Contrato', TERMOAPOST: 'Termo de Apostilamento', TERMOADITIVO: 'Termo Aditivo', OUTROS: 'Outros' };

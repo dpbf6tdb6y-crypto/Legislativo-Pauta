@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { exigir } from '@/lib/financas/auth';
 import { brl, brlCurto, pct } from '@/lib/financas/dinheiro';
+import { chaveLigada } from '@/lib/financas/chaves';
+import { AbasContratos } from '@/app/dashboard/fazenda/_componentes/ContratosBase';
 import {
   agregarLigacoes, COLUNAS, filtrarContratos, ordenarContratos, prazoContrato, resumoContratos, SITUACAO_VIGENTE,
   type Coluna, type EmpenhoLigavel, type LinhaContrato, type Tom,
@@ -8,7 +10,7 @@ import {
 
 const d = (x: Date | null) => (x ? x.toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—');
 const TAM_PAGINA = 50;
-const SELO: Record<Tom, string> = { vermelho: 'bg-red-100 text-red-900', ambar: 'bg-amber-100 text-amber-900', cinza: 'bg-slate-100 text-slate-700', verde: 'bg-emerald-100 text-emerald-900' };
+const SELO: Record<Tom, string> = { vermelho: 'bg-red-100 text-red-900', ambar: 'bg-orange-100 text-orange-900', cinza: 'bg-slate-100 text-slate-700', verde: 'bg-emerald-100 text-emerald-900' };
 type Params = { [k: string]: string | undefined };
 const CAMPOS = ['contrato', 'situacao', 'secretaria', 'credor', 'objeto', 'prazo', 'valorMin'] as const;
 
@@ -24,7 +26,7 @@ export default async function Contratos({ searchParams }: { searchParams: Params
   const filtrando = !!(filtros.contrato || filtros.secretaria || filtros.credor || filtros.objeto || filtros.prazo || filtros.valorMin || filtros.ligacao);
   // fora do padrão (só vigentes, sem outros filtros) = há o que limpar
   const alterado = filtrando || filtros.situacao !== SITUACAO_VIGENTE;
-  const { db } = await exigir('contratos', 'Contratos', {
+  const { s, db } = await exigir('contratos', 'Contratos', {
     detalhe: `filtros=${JSON.stringify(Object.fromEntries(Object.entries(filtros).filter(([, v]) => v)))} ordem=${coluna} ${dir}`,
     acao: filtrando ? 'buscar' : 'ver', modulo: 'contratos',
   });
@@ -91,6 +93,7 @@ export default async function Contratos({ searchParams }: { searchParams: Params
 
   return (
     <div className="space-y-3">
+      {(await chaveLigada(s.prefeituraId, 'inteligencia_contratos')) && <AbasContratos atual="" perfil={s.perfil} />}
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold mr-auto">Contratos</h1>
         <Link href={`?${new URLSearchParams({ ord: coluna, dir }).toString()}`} title="Volta ao padrão: só contratos vigentes, sem outros filtros"
@@ -104,7 +107,7 @@ export default async function Contratos({ searchParams }: { searchParams: Params
           <Rotulo>Valor contratado</Rotulo><div className="text-xl font-bold tabular-nums">{brlCurto(resumo.valorTotal)}</div><Rotulo>soma dos {resumo.quantidade} na tabela</Rotulo>
         </div>
         <Botao ativo={filtros.prazo === '90' && filtros.situacao === SITUACAO_VIGENTE} aplicar={{ situacao: SITUACAO_VIGENTE, prazo: '90' }} desfazer={{ prazo: undefined }} titulo="Mostrar os vigentes que vencem de hoje (dia 0) até o dia 90">
-          <Rotulo>Vencem de hoje a 90 dias</Rotulo><div className={`text-xl font-bold ${venc90.vencimentos.length ? 'text-amber-700' : ''}`}>{venc90.vencimentos.length}</div><Rotulo>{venc90.vencimentos.length ? `${brlCurto(venc90.valorVencendo)} em jogo` : 'nenhum'}</Rotulo>
+          <Rotulo>Vencem de hoje a 90 dias</Rotulo><div className={`text-xl font-bold ${venc90.vencimentos.length ? 'text-orange-700' : ''}`}>{venc90.vencimentos.length}</div><Rotulo>{venc90.vencimentos.length ? `${brlCurto(venc90.valorVencendo)} em jogo` : 'nenhum'}</Rotulo>
         </Botao>
         <Botao ativo={!!maior && filtros.credor === maior.nome} aplicar={{ credor: maior?.nome }} desfazer={{ credor: undefined }} titulo={maior ? `Filtrar os contratos de ${maior.nome}` : 'Sem contratos'}>
           <Rotulo>Maior fornecedor</Rotulo><div className="text-sm font-semibold leading-tight truncate">{maior?.nome ?? '—'}</div><Rotulo>{maior ? `${brlCurto(maior.valor)} · ${pct(maior.valor, resumo.valorTotal)}` : ''}</Rotulo>

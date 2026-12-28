@@ -132,6 +132,12 @@ export interface ContratoC {
   modalidade: string;
   fornecedorDoc: string;
   fornecedorNome: string;
+  execucaoInicio?: Date | null;
+  execucaoFim?: Date | null;
+  edital?: string; // 53/2025
+  licitacao?: string;
+  /** null = a fonte não informa */
+  possuiDocumento?: boolean | null;
 }
 
 export interface ReceitaContaMesC {
@@ -178,6 +184,13 @@ export interface ComBruto<T> {
   brutos: ArquivoBaixado[];
 }
 
+/** O que a página do contrato traz além da lista: itens (com acréscimos), despesas lançadas e arquivos anexados. */
+export interface DetalheContratoC {
+  itens: { idOrigem: number; descricao: string; grupo: string; qtdAnterior: string; qtdAtual: string; unitarioAnterior: string; unitarioAtual: string; totalAnterior: bigint; totalAtual: bigint }[];
+  dotacoes: { idOrigem: number; data: Date; valor: bigint; descricao: string; orgao: string; unidade: string; elemento: string }[];
+  anexos: { idOrigem: number; data: Date | null; titulo: string; tipo: string }[];
+}
+
 export interface Conector {
   nome: string;
   abrir(): Promise<void>;
@@ -212,6 +225,12 @@ export interface Conector {
   contagemFolha?(anoMes: string): Promise<number>;
   /** restos a pagar sendo pagos no exercício (lista do dia) */
   restosAPagar(exercicio: number): Promise<ComBruto<RestoPagarC[]>>;
+  /** página de um contrato: itens, despesas e anexos (null se a página não existir) */
+  detalheContrato?(idOrigem: number): Promise<DetalheContratoC | null>;
+  /** endereço público da página do contrato */
+  enderecoContrato?(idOrigem: number): string;
+  /** ids dos empenhos de um mês, com o total que a fonte informa */
+  idsEmpenhosDoMes?(ano: number, mes: number, log?: (m: string) => void): Promise<{ ids: number[]; totalInformado: number }>;
   /** descontos retidos num pagamento ([] se não houver) */
   retencoesDoPagamento(pagamentoIdOrigem: number): Promise<RetencaoC[]>;
 }

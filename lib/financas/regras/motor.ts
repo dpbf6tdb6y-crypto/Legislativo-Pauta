@@ -4,7 +4,14 @@
 import { dbDa, type DbPrefeitura } from '@/lib/financas/db';
 import { brl, pctBp } from '@/lib/financas/dinheiro';
 import { carregarExecucao, carregarReceita, carregarRREO } from '@/lib/financas/painel/carregar';
+import { REGRAS_CONTRATOS } from '@/lib/financas/contratos/regras';
+import { registrarMudancas, type Mudanca } from '@/lib/financas/contratos/historico';
+import { REGRAS_FAVORECIMENTO } from '@/lib/financas/contratos/regrasFavorecimento';
+import { anoInicial, dataDosDados, emLotes, filtroPeriodo, valorAtualizado } from '@/lib/financas/contratos/dados';
 import { coberturaCreditos, pagoContraReceita, prazoRREO, dividaLRF, equilibrioLOA, resumoRREO, tempoDecorridoBp } from '@/lib/financas/painel/fiscal';
+
+/** Um dado que sustenta o apontamento, com a fonte de onde veio. */
+export interface Evidencia { rotulo: string; valor: string; fonte: string }
 
 export interface Achado {
   chaveUnica: string;
@@ -12,6 +19,11 @@ export interface Achado {
   entidadeId: string;
   resumo: string;
   valorEncontrado: string;
+  /** só quando difere da gravidade da regra */
+  gravidade?: 'grave' | 'atencao';
+  confianca?: 'alta' | 'media' | 'baixa';
+  evidencias?: Evidencia[];
+  limitacoes?: string;
 }
 
 export interface DefRegra {
@@ -22,6 +34,16 @@ export interface DefRegra {
   parametrosPadrao: Record<string, number | string | null>;
   /** parâmetros que precisam ser informados por uma pessoa antes de aprovar */
   exigeParametro?: string[];
+  /** muda quando o cálculo ou o fundamento muda: a regra aprovada em outra versão para até nova aprovação (padrão 1) */
+  versao?: number;
+  gravidade?: 'grave' | 'atencao';
+  fonteJuridica?: string;
+  vigenteDesde?: string;
+  condicoes?: string;
+  dadosNecessarios?: string;
+  excecoes?: string;
+  /** motivo de a regra não poder ser avaliada agora (fonte nunca lida). "Sem dado" não é "em ordem". */
+  semDados?(db: DbPrefeitura): Promise<string | null>;
   avaliar(db: DbPrefeitura, p: Record<string, any>): Promise<Achado[]>;
 }
 
@@ -36,7 +58,13 @@ export const REGRAS: DefRegra[] = [
     parametrosPadrao: {},
     async avaliar(db) {
       const out: Achado[] = [];
-      const emps = await db.empenho.findMany({ include: { liquidacoes: true, pagamentos: true } });
+      // exercício corrente e restos a pagar, como sempre foi. Os empenhos antigos da inteligência de contratos têm regras próprias
+      const origens = (await db.restoPagar.findMany({ distinct: ['empenhoIdOrigem'], select: { empenhoIdOrigem: true } })).map((r) => r.empenhoIdOrigem);
+      const ultimo = (await db.empenho.aggregate({ _max: { ano: true } }))._max.ano ?? 0;
+      const emps = [
+        ...(await db.empenho.findMany({ where: { ano: ultimo }, include: { liquidacoes: true, pagamentos: true } })),
+        ...(await emLotes(origens, (ids) => db.empenho.findMany({ where: { idOrigem: { in: ids }, ano: { lt: ultimo } }, include: { liquidacoes: true, pagamentos: true } }))),
+      ];
       for (const e of emps) {
         const liq = e.liquidacoes.reduce((s, x) => s + x.valor, BigInt(0));
         const pag = e.pagamentos.reduce((s, x) => s + x.valor, BigInt(0));
@@ -62,18 +90,16 @@ export const REGRAS: DefRegra[] = [
     parametrosPadrao: { toleranciaDias: 0 },
     async avaliar(db, p) {
       const out: Achado[] = [];
-      const ligs = await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } });
-      for (const l of ligs) {
-        const c = await db.contrato.findFirst({ where: { id: l.contratoId } });
-        if (!c?.fim) continue;
-        const limite = new Date(c.fim.getTime() + Number(p.toleranciaDias ?? 0) * 86400000);
-        const pags = await db.pagamento.findMany({ where: { empenhoId: l.empenhoId, data: { gt: limite } } });
-        for (const pg of pags)
-          out.push({
-            chaveUnica: `C2a:${pg.idOrigem}`, entidade: 'contrato', entidadeId: String(c.id),
-            resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}) terminou em ${fmtData(c.fim)}; pagamento ${pg.numero} em ${fmtData(pg.data)} de ${brl(pg.valor)}`,
-            valorEncontrado: brl(pg.valor),
-          });
+      const cs = new Map((await db.contrato.findMany({ where: { fim: { not: null }, ...filtroPeriodo(await anoInicial(db)) } })).map((c) => [c.id, c]));
+      const de = new Map((await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } })).filter((l) => cs.has(l.contratoId)).map((l) => [l.empenhoId, cs.get(l.contratoId)!]));
+      for (const pg of await emLotes([...de.keys()], (ids) => db.pagamento.findMany({ where: { empenhoId: { in: ids } } }))) {
+        const c = de.get(pg.empenhoId)!;
+        if (pg.data.getTime() <= c.fim!.getTime() + Number(p.toleranciaDias ?? 0) * 86400000) continue;
+        out.push({
+          chaveUnica: `C2a:${pg.idOrigem}`, entidade: 'contrato', entidadeId: String(c.id),
+          resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}) terminou em ${fmtData(c.fim)}; pagamento ${pg.numero} em ${fmtData(pg.data)} de ${brl(pg.valor)}`,
+          valorEncontrado: brl(pg.valor),
+        });
       }
       return out;
     },
@@ -102,18 +128,15 @@ export const REGRAS: DefRegra[] = [
     parametrosPadrao: {},
     async avaliar(db) {
       const out: Achado[] = [];
-      const ligs = await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } });
-      const porContrato = new Map<number, number[]>();
-      for (const l of ligs) porContrato.set(l.contratoId, [...(porContrato.get(l.contratoId) ?? []), l.empenhoId]);
-      for (const [cid, eids] of porContrato) {
-        const c = await db.contrato.findFirst({ where: { id: cid } });
-        if (!c || c.valorAtual <= BigInt(0)) continue;
-        const es = await db.empenho.findMany({ where: { id: { in: eids } }, select: { valor: true, anulado: true } });
-        const total = es.reduce((s, e) => s + e.valor - e.anulado, BigInt(0));
-        if (total > c.valorAtual)
+      const de = new Map((await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' } })).map((l) => [l.empenhoId, l.contratoId]));
+      const totais = new Map<number, bigint>();
+      for (const e of await emLotes([...de.keys()], (ids) => db.empenho.findMany({ where: { id: { in: ids } }, select: { id: true, valor: true, anulado: true } }))) totais.set(de.get(e.id)!, (totais.get(de.get(e.id)!) ?? BigInt(0)) + e.valor - e.anulado);
+      for (const c of await db.contrato.findMany({ where: { id: { in: [...totais.keys()] }, ...filtroPeriodo(await anoInicial(db)) } })) {
+        const atual = valorAtualizado(c).valor, total = totais.get(c.id)!; // o valor da lista do portal não acompanha os aditivos
+        if (atual > BigInt(0) && total > atual)
           out.push({
             chaveUnica: `C4:${c.idOrigem}`, entidade: 'contrato', entidadeId: String(c.id),
-            resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}): empenhado ${brl(total)} > valor atual ${brl(c.valorAtual)} (só empenhos coletados)`,
+            resumo: `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome}): empenhado ${brl(total)} > valor atual ${brl(atual)} (só empenhos coletados)`,
             valorEncontrado: brl(total),
           });
       }
@@ -556,7 +579,18 @@ export const REGRAS: DefRegra[] = [
       }];
     },
   },
+  // ---- Inteligência de contratos e despesas públicas (lib/financas/contratos/regras.ts)
+  ...REGRAS_CONTRATOS,
+  ...REGRAS_FAVORECIMENTO,
 ];
+
+export const versaoDa = (def: DefRegra) => def.versao ?? 1;
+
+/** Tudo o que a pessoa lê antes de decidir: é guardado junto com a decisão. */
+export const definicaoDa = (d: DefRegra) => ({
+  titulo: d.titulo, versao: versaoDa(d), gravidade: d.gravidade ?? 'atencao', baseLegal: d.baseLegal, fonteJuridica: d.fonteJuridica ?? '', vigenteDesde: d.vigenteDesde ?? '',
+  metodo: d.descricao, condicoes: d.condicoes ?? '', dadosNecessarios: d.dadosNecessarios ?? '', excecoes: d.excecoes ?? '',
+});
 
 /** Garante que as regras existem no banco da prefeitura (como "proposta"). */
 export async function registrarRegras(prefeituraId: string) {
@@ -577,24 +611,56 @@ export async function previaRegra(prefeituraId: string, codigo: string) {
   return achados;
 }
 
-/** Roda as regras APROVADAS e grava apontamentos novos (não duplica). */
-export async function executarRegras(prefeituraId: string) {
+/**
+ * Roda as regras APROVADAS e grava apontamentos novos (não duplica). O que continua aparecendo tem a data e os números
+ * atualizados, com o valor anterior no histórico; o que deixou de aparecer é marcado, mas nunca encerrado sozinho.
+ */
+export async function executarRegras(prefeituraId: string, coletaId: number | null = null) {
   await registrarRegras(prefeituraId);
   const db = dbDa(prefeituraId);
   const regras = await db.regra.findMany({ where: { estado: 'aprovada' } });
   const res: Record<string, number> = {};
+  const aguardandoAprovacao: string[] = [], semDados: Record<string, string> = {};
+  const agora = new Date();
+  const dadosDe = await dataDosDados(db);
   for (const reg of regras) {
     const def = REGRAS.find((r) => r.codigo === reg.codigo);
     if (!def) continue;
+    // o programa mudou a regra depois da aprovação: espera o controlador aprovar a versão nova
+    if (reg.versaoAprovada !== versaoDa(def)) { aguardandoAprovacao.push(reg.codigo); continue; }
+    const falta = await def.semDados?.(db);
+    if (falta) { semDados[reg.codigo] = falta; continue; }
     const achados = await def.avaliar(db, JSON.parse(reg.parametros));
+    const antigos = new Map((await db.apontamento.findMany({ where: { regraCodigo: reg.codigo } })).map((a) => [a.chaveUnica, a]));
+    const mudancas: Mudanca[] = [];
+    const vistos = new Set<string>();
     let novos = 0;
-    for (const a of achados) {
-      const ja = await db.apontamento.findFirst({ where: { chaveUnica: a.chaveUnica } });
-      if (ja) continue;
-      await db.apontamento.create({ data: { prefeituraId, regraCodigo: reg.codigo, ...a } });
-      novos++;
+    for (const { evidencias, limitacoes, confianca, gravidade, ...a } of achados) {
+      if (vistos.has(a.chaveUnica)) continue;
+      vistos.add(a.chaveUnica);
+      const extra = { evidencias: JSON.stringify(evidencias ?? []), limitacoes: limitacoes ?? '', confianca: confianca ?? '', gravidade: gravidade ?? def.gravidade ?? 'atencao', regraVersao: versaoDa(def), dadosDe, ultimaVezEm: agora, cessouEm: null };
+      const ja = antigos.get(a.chaveUnica) ?? (await db.apontamento.findFirst({ where: { chaveUnica: a.chaveUnica } }));
+      if (!ja) {
+        await db.apontamento.create({ data: { prefeituraId, regraCodigo: reg.codigo, ...a, ...extra } });
+        novos++;
+        continue;
+      }
+      const contratoId = ja.entidade === 'contrato' ? Number(ja.entidadeId) : null;
+      if (ja.cessouEm) mudancas.push({ entidade: 'apontamento', entidadeId: String(ja.id), contratoId, tipo: 'voltou', campo: reg.codigo, novo: a.valorEncontrado });
+      // o que uma pessoa já classificou fica com os números que ela viu; a mudança vai para o histórico
+      const mudou = ja.valorEncontrado !== a.valorEncontrado;
+      const jaRegistrada = mudou && ja.status !== 'para_analise'
+        ? (await db.alteracaoRegistro.findFirst({ where: { entidade: 'apontamento', entidadeId: String(ja.id), tipo: 'alterado' }, orderBy: { id: 'desc' } }))?.novo === a.valorEncontrado : false;
+      if (mudou && !jaRegistrada) mudancas.push({ entidade: 'apontamento', entidadeId: String(ja.id), contratoId, tipo: 'alterado', campo: reg.codigo, anterior: ja.valorEncontrado, novo: a.valorEncontrado, evidencia: ja.resumo });
+      await db.apontamento.updateMany({ where: { id: ja.id }, data: ja.status === 'para_analise' ? { resumo: a.resumo, valorEncontrado: a.valorEncontrado, ...extra } : { ultimaVezEm: agora, cessouEm: null } });
     }
+    for (const [chave, a] of antigos) {
+      if (vistos.has(chave) || a.cessouEm) continue;
+      await db.apontamento.updateMany({ where: { id: a.id }, data: { cessouEm: agora } });
+      mudancas.push({ entidade: 'apontamento', entidadeId: String(a.id), contratoId: a.entidade === 'contrato' ? Number(a.entidadeId) : null, tipo: 'sumiu', campo: reg.codigo, anterior: a.valorEncontrado });
+    }
+    await registrarMudancas(db, 'regras', coletaId, mudancas);
     res[reg.codigo] = novos;
   }
-  return { aprovadas: regras.length, novosApontamentos: res };
+  return { aprovadas: regras.length, novosApontamentos: res, aguardandoAprovacao, semDados };
 }
