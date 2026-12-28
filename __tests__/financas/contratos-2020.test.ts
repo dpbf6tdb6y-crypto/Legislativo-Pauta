@@ -7,7 +7,7 @@ import { pelaDespesaDoContrato } from '@/lib/financas/coleta/ligacoes';
 import { valorAtualizado } from '@/lib/financas/contratos/dados';
 import { limiteDispensa } from '@/lib/financas/contratos/legal';
 import { vezesDoPrazo } from '@/lib/financas/contratos/regras';
-import { adiantamento, citaAtaExterna, falaDePublicidade, pagoSemCobertura } from '@/lib/financas/contratos/regrasFavorecimento';
+import { adiantamento, citaAtaExterna, citaInstrumento, falaDePublicidade, pagoSemCobertura } from '@/lib/financas/contratos/regrasFavorecimento';
 import { categoria, ehPublicaOuConcessionaria } from '@/lib/financas/contratos/texto';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -106,4 +106,13 @@ describe('serviço pago sem cobertura contratual', () => {
     ['SUBSÍDIO TARIFÁRIO INDENIZATÓRIO CONFORME LEI', false],
     ['SERVIÇO DE LIMPEZA DE JANEIRO', false],
   ])('%s', (t, esperado) => expect(pagoSemCobertura(t)).toBe(esperado));
+});
+
+describe('instrumento da parceria citado no empenho', () => {
+  it.each([
+    ['CONTRIBUIÇÃO REFERENTE AO TC Nº 26/2023 - BLOCO 04', true],
+    ['SUBVENÇÃO SOCIAL - TC. 007/2021 - 01 PARCELA', true],
+    ['REPASSE TF N° 3/2024', true],
+    ['SUBVENÇÃO SOCIAL REFERENTE A MARÇO', false],
+  ])('%s', (t, esperado) => expect(citaInstrumento(t)).toBe(esperado));
 });
