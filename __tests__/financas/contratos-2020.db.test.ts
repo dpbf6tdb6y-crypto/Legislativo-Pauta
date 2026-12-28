@@ -86,6 +86,8 @@ describe('sinais de favorecimento', () => {
     await db.liquidacao.create({ data: { prefeituraId: P, empenhoId: e.id, idOrigem: ++seq, numero: '1', data: d('2021-05-10'), valor: 50_00n } });
     await gravarEmpenho(++seq, { credorDoc: '44444444000144', credorNome: 'ENTIDADE TESTE', contaDespesa: '335043', descricao: 'REPASSE MENSAL', valor: 90_000_00n });
     await gravarEmpenho(++seq, { credorDoc: '55555555000155', credorNome: 'ENTIDADE COM TERMO', contaDespesa: '335043', descricao: 'REPASSE TERMO DE FOMENTO 1/2021', valor: 90_000_00n });
+    for (const [a, b] of [['2024-07-01', '2025-07-01'], ['2025-07-02', '2026-07-02']]) await contrato({ fornecedorDoc: '77777777000177', fornecedorNome: 'EMPRESA EMERGENCIAL TESTE', modalidade: 'DISPENSA', objeto: 'LOCAÇÃO EMERGENCIAL DE VEÍCULOS', assinatura: d(a), inicio: d(a), fim: d(b) });
+    const longa = await contrato({ fornecedorDoc: '88888888000188', fornecedorNome: 'EMPRESA LONGA TESTE', modalidade: 'DISPENSA', objeto: 'LIMPEZA URBANA EM CARÁTER EMERGENCIAL', assinatura: d('2024-01-10'), inicio: d('2024-01-10'), fim: d('2025-07-10') });
     await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR SERVIÇO PRESTADO SEM CONTRATO', valor: 9_000_00n });
     await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR DESAPROPRIAÇÃO', valor: 9_000_00n });
     expect((await achados('IC18')).map((a) => a.chaveUnica)).toEqual([`IC18:${doc}`]);
@@ -93,12 +95,16 @@ describe('sinais de favorecimento', () => {
     expect((await achados('IC25')).map((a) => a.entidadeId)).toEqual([String(c.id)]);
     expect((await achados('IC24')).map((a) => a.resumo).join()).toMatch(/^ENTIDADE TESTE/);
     expect((await achados('IC26')).length).toBe(1);
+    const emergenciais = await achados('IC27');
+    expect(emergenciais).toHaveLength(2);
+    expect(emergenciais.find((a) => a.entidadeId === String(longa.id))?.resumo).toMatch(/547 dias/);
+    expect(emergenciais.some((a) => /depois de outra da mesma empresa/.test(a.resumo))).toBe(true);
   });
   it('nenhuma delas gera apontamento antes de aprovada', async () => {
     await executarRegras(P);
     expect(await db.apontamento.count({ where: { regraCodigo: { startsWith: 'IC' } } })).toBe(0);
     const novas = REGRAS.filter((r) => /^IC(1[7-9]|2\d)$/.test(r.codigo));
-    expect(novas).toHaveLength(10);
+    expect(novas).toHaveLength(11);
     for (const r of novas) expect(r.baseLegal && r.descricao && r.excecoes && r.dadosNecessarios).toBeTruthy();
   });
 });

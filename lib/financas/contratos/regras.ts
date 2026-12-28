@@ -65,7 +65,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     baseLegal: 'Lei 4.320/1964, arts. 62 a 64', fonteJuridica: LEI4320, vigenteDesde: '1964-03-17',
     descricao: 'Procura pagamentos ao mesmo credor, de mesmo valor e em datas próximas. Só aponta quando o empenho pagou mais do que liquidou, quando dois empenhos da mesma unidade e projeto têm o mesmo histórico e fonte, ou quando o portal repete a mesma linha.',
     condicoes: 'Mesmo credor e valor, em até N dias, a partir do valor mínimo. Pessoal fica de fora.', dadosNecessarios: 'Pagamentos, liquidações, descontos e histórico do empenho.', excecoes: 'Parcelas com liquidação própria, gasto dividido entre secretarias, projetos ou fontes, estornos.',
-    parametrosPadrao: { janelaDias: 10, valorMinimoReais: 50 },
+    parametrosPadrao: { janelaDias: 10, valorMinimoReais: 1000 },
     async avaliar(db, p) {
       // tarifa bancária de centavos se repete no mesmo dia por natureza
       const minimo = BigInt(Math.round(Number(p.valorMinimoReais ?? 50) * 100));
