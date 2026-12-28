@@ -98,29 +98,3 @@ export function conferirPortalNoAr(db: DbPrefeitura, con: Conector, validadeMs =
     boaAte = Date.now() + validadeMs;
   };
 }
-
-/** Descontos dos pagamentos de anos anteriores, só dos empenhos com contrato comprovado (os outros não entram em conta de contrato). */
-export async function retencoesDosContratos(db: DbPrefeitura, prefeituraId: string, con: Conector, op: { ate: number; pausaMs?: number; log?: (m: string) => void }) {
-  const ligs = await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' }, select: { empenhoId: true } }), certos = new Set(ligs.map((l) => l.empenhoId));
-  const lidas = new Set((await db.retencaoLeitura.findMany({ select: { pagamentoIdOrigem: true } })).map((x) => x.pagamentoIdOrigem));
-  const fila = (await db.pagamento.findMany({ select: { idOrigem: true, empenhoId: true }, orderBy: { data: 'desc' } })).filter((p) => certos.has(p.empenhoId) && !lidas.has(p.idOrigem)).map((p) => p.idOrigem);
-  let pos = 0, lidos = 0, falhas = 0, seguidas = 0;
-  const noAr = conferirPortalNoAr(db, con);
-  const trabalhador = async () => {
-    while (pos < fila.length && seguidas < 30 && Date.now() < op.ate) {
-      const id = fila[pos++];
-      try {
-        const itens = await con.retencoesDoPagamento(id);
-        if (!itens.length) await noAr();
-        await db.retencao.deleteMany({ where: { pagamentoIdOrigem: id } });
-        if (itens.length) await db.retencao.createMany({ data: itens.map((x) => ({ ...x, prefeituraId })) });
-        await db.retencaoLeitura.create({ data: { prefeituraId, pagamentoIdOrigem: id, total: itens.reduce((s, x) => s + x.valor, 0n), itens: itens.length } });
-        lidos++; seguidas = 0;
-      } catch { falhas++; seguidas++; }
-      if (lidos && lidos % 1000 === 0) op.log?.(`descontos: ${lidos}/${fila.length}`);
-      await new Promise((ok) => setTimeout(ok, op.pausaMs ?? 150));
-    }
-  };
-  await Promise.all([trabalhador(), trabalhador(), trabalhador()]);
-  return { lidos, falhas, faltam: fila.length - lidos };
-}

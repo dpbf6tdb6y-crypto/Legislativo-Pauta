@@ -17,7 +17,7 @@ import { atualizarSemelhancas, empenhoAntes, historicoEmpenho, prepararHistorico
 import { coletarFontesPublicas } from '@/lib/financas/contratos/coleta';
 import { coletarPaginasContratos } from '@/lib/financas/contratos/portal';
 import { chaveLigada } from '@/lib/financas/chaves';
-import { coletarAnteriores, conferirPortalNoAr, retencoesDosContratos } from './anteriores';
+import { coletarAnteriores, conferirPortalNoAr } from './anteriores';
 
 export interface OpcoesColeta {
   ano: number;
@@ -443,10 +443,6 @@ async function coletarComTrava(
     if (op.anteriores) {
       const ate = Date.now() + op.anteriores.minutos * 60_000;
       await passo('exercicios anteriores', () => coletarAnteriores(db, con, { desde: op.anteriores!.desde, ate, log, gravar: (e) => gravarEmpenho(db, prefeituraId, e, coleta.id, true) }));
-      await passo('descontos dos contratos', async () => {
-        await ligarContratosEmpenhos(db, prefeituraId);
-        return retencoesDosContratos(db, prefeituraId, con, { ate, log });
-      });
     }
   } finally {
     await con.fechar();

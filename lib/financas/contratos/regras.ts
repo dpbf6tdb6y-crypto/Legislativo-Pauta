@@ -48,8 +48,8 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
   {
     codigo: 'IC01', versao: 1, gravidade: 'grave', titulo: 'Pago aparentemente acima do valor atualizado do contrato',
     baseLegal: 'Lei 14.133/2021, arts. 92, V, 124 e 125; Lei 4.320/1964, arts. 62 e 63', fonteJuridica: LEI, vigenteDesde: '2021-04-01',
-    descricao: 'Soma o que foi pago (líquido mais descontos) nos empenhos com vínculo confirmado e compara com o valor atual do contrato no portal. Quando o contrato foi renovado e o pago cabe na soma dos períodos, fica como atenção: o portal nem sempre soma as renovações.',
-    condicoes: 'Contrato com valor informado e empenhos de vínculo confirmado.', dadosNecessarios: 'Valor atual, pagamentos e descontos.', excecoes: 'Reajuste ou aditivo ainda não refletido no cadastro do portal; contrato por estimativa.',
+    descricao: 'Soma o que foi pago nos empenhos com vínculo confirmado e compara com o valor atual do contrato no portal. Quando o contrato foi renovado e o pago cabe na soma dos períodos, fica como atenção: o portal nem sempre soma as renovações.',
+    condicoes: 'Contrato com valor informado e empenhos de vínculo confirmado.', dadosNecessarios: 'Valor atual e pagamentos.', excecoes: 'Reajuste ou aditivo ainda não refletido no cadastro do portal; contrato por estimativa.',
     parametrosPadrao: { toleranciaPct: 1 },
     async avaliar(db, p) {
       return (await base(db)).filter((c) => c.valorAtual > 0n && !c.pncp?.receita && !/LEIL/i.test(c.modalidade) && c.conc.confirmado.pago * 10000n > c.valorAtual * BigInt(10000 + Math.round(Number(p.toleranciaPct ?? 0) * 100))).map((c) => doContrato(c, 'IC01', {
@@ -64,7 +64,7 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
     codigo: 'IC02', versao: 1, gravidade: 'grave', titulo: 'Pagamentos que podem estar em duplicidade',
     baseLegal: 'Lei 4.320/1964, arts. 62 a 64', fonteJuridica: LEI4320, vigenteDesde: '1964-03-17',
     descricao: 'Procura pagamentos ao mesmo credor, de mesmo valor e em datas próximas. Só aponta quando o empenho pagou mais do que liquidou, quando dois empenhos da mesma unidade e projeto têm o mesmo histórico e fonte, ou quando o portal repete a mesma linha.',
-    condicoes: 'Mesmo credor e valor, em até N dias, a partir do valor mínimo. Pessoal fica de fora.', dadosNecessarios: 'Pagamentos, liquidações, descontos e histórico do empenho.', excecoes: 'Parcelas com liquidação própria, gasto dividido entre secretarias, projetos ou fontes, estornos.',
+    condicoes: 'Mesmo credor e valor, em até N dias, a partir do valor mínimo. Pessoal fica de fora.', dadosNecessarios: 'Pagamentos, liquidações e histórico do empenho.', excecoes: 'Parcelas com liquidação própria, gasto dividido entre secretarias, projetos ou fontes, estornos.',
     parametrosPadrao: { janelaDias: 10, valorMinimoReais: 1000 },
     async avaliar(db, p) {
       // tarifa bancária de centavos se repete no mesmo dia por natureza
@@ -77,11 +77,10 @@ export const REGRAS_CONTRATOS: DefRegra[] = [
       for (const x of pags) conta.set(k(x), (conta.get(k(x)) ?? 0) + 1);
       const alvo = pags.filter((x) => x.valor >= minimo && conta.get(k(x))! > 1), ids = [...new Set(alvo.map((x) => x.empenhoId))];
       const liqs = await emLotes(ids, (l) => db.liquidacao.findMany({ where: { empenhoId: { in: l } }, select: { empenhoId: true, valor: true, data: true } }));
-      const ret = new Map((await emLotes(pags.filter((x) => ids.includes(x.empenhoId)).map((x) => x.idOrigem), (l) => db.retencaoLeitura.findMany({ where: { pagamentoIdOrigem: { in: l } } }))).map((r) => [r.pagamentoIdOrigem, r.total]));
       const det = new Map(ids.map((id) => [id, { ...emps.get(id)!, liquidacoes: [] as { valor: bigint; data: Date }[], totalPago: 0n, totalLiquidado: 0n }]));
       for (const l of liqs) { const d = det.get(l.empenhoId)!; d.liquidacoes.push(l); d.totalLiquidado += l.valor; }
-      for (const x of pags) { const d = det.get(x.empenhoId); if (d) d.totalPago += x.valor + (ret.get(x.idOrigem) ?? 0n); }
-      const analise: PagamentoAnalise[] = alvo.map((x) => ({ ...x, retido: ret.get(x.idOrigem) ?? null, empenho: det.get(x.empenhoId)! }));
+      for (const x of pags) { const d = det.get(x.empenhoId); if (d) d.totalPago += x.valor; }
+      const analise: PagamentoAnalise[] = alvo.map((x) => ({ ...x, empenho: det.get(x.empenhoId)! }));
       return pagamentosCoincidentes(analise, Number(p.janelaDias ?? 10)).map((c) => {
         const [a, b] = c.pagamentos;
         return {

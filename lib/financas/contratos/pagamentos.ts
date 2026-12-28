@@ -2,7 +2,7 @@
 // parcelas mensais iguais e o mesmo gasto dividido entre fontes de recurso são o normal.
 
 export interface PagamentoAnalise {
-  idOrigem: number; numero: string; data: Date; valor: bigint; retido: bigint | null;
+  idOrigem: number; numero: string; data: Date; valor: bigint;
   empenho: { id: number; numero: string; credorDoc: string; credorNome: string; contaDespesa: string; descricao: string; fonte: string; orgao: string; unidade: string; projeto: string; liquidacoes: { valor: bigint; data: Date }[]; totalPago: bigint; totalLiquidado: bigint };
 }
 export interface Coincidencia {
@@ -36,8 +36,7 @@ export function pagamentosCoincidentes(pags: PagamentoAnalise[], janelaDias = 10
           continue;
         }
         // cada pagamento tem a sua liquidação do mesmo valor: são parcelas
-        const bruto = (p: PagamentoAnalise) => p.valor + (p.retido ?? 0n);
-        const liqs = a.empenho.liquidacoes.filter((l) => l.valor === bruto(a) || l.valor === bruto(b)).length;
+        const liqs = a.empenho.liquidacoes.filter((l) => l.valor === a.valor).length;
         const iguais = g.filter((p) => p.empenho.id === a.empenho.id).length;
         if (liqs >= iguais) continue;
         // sem liquidação que cubra: só aponta se o empenho pagou mais do que liquidou

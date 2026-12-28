@@ -71,8 +71,6 @@ export async function carregarContratos(db: DbPrefeitura, hoje = new Date(), fil
     emLotes(empIds, (ids) => db.pagamento.findMany({ where: { empenhoId: { in: ids } }, orderBy: { data: 'asc' } })),
     emLotes(pncps.map((p) => p.id), (ids) => db.termoContrato.findMany({ where: { contratoPncpId: { in: ids }, excluido: false }, orderBy: { assinatura: 'asc' } })),
   ]);
-  const ret = await emLotes(pags.map((p) => p.idOrigem), (ids) => db.retencaoLeitura.findMany({ where: { pagamentoIdOrigem: { in: ids } }, select: { pagamentoIdOrigem: true, total: true } }));
-  const retido = new Map(ret.map((r) => [r.pagamentoIdOrigem, r.total]));
   const rpc = new Map<number, bigint>();
   for (const r of rps) rpc.set(r.empenhoIdOrigem, (rpc.get(r.empenhoIdOrigem) ?? 0n) + r.anulado);
   const agrupar = <T,>(xs: T[], k: (x: T) => number) => { const m = new Map<number, T[]>(); for (const x of xs) { const l = m.get(k(x)); if (l) l.push(x); else m.set(k(x), [x]); } return m; };
@@ -92,7 +90,7 @@ export async function carregarContratos(db: DbPrefeitura, hoje = new Date(), fil
     const pncp = pncpDe.get(c.id) ?? null;
     return {
       ...c, valorCadastro: bruto.valorAtual, valorPelosItens: pelosItens, vigente: ehVigente(c.situacao), secretaria, categoria: categoria(c.objeto), regime: regimeJuridico(c), empenhos,
-      conc: conciliarContrato(c, empenhos, retido, rpc, anos, hoje), pncp, termos: pncp ? termosDe.get(pncp.id) ?? [] : [],
+      conc: conciliarContrato(c, empenhos, rpc, anos, hoje), pncp, termos: pncp ? termosDe.get(pncp.id) ?? [] : [],
     };
   });
 }

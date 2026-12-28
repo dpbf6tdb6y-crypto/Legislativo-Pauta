@@ -1,6 +1,6 @@
 // Carga dos exercícios anteriores, página dos contratos e sinais de favorecimento, com banco. TODOS OS DADOS SÃO SINTÉTICOS (prefeituras de teste).
 import { beforeAll, describe, expect, it } from 'vitest';
-import { coberturaPorAno, coletarAnteriores, retencoesDosContratos } from '@/lib/financas/coleta/anteriores';
+import { coberturaPorAno, coletarAnteriores, conferirPortalNoAr } from '@/lib/financas/coleta/anteriores';
 import { ligarContratosEmpenhos } from '@/lib/financas/coleta/ligacoes';
 import type { Conector } from '@/lib/financas/conectores/tipos';
 import { carregarContratos } from '@/lib/financas/contratos/dados';
@@ -23,7 +23,7 @@ beforeAll(async () => {
 describe('exercícios anteriores', () => {
   const ids = (ano: number, mes: number) => [ano * 1000 + mes];
   let listados: string[] = [], lidos: number[] = [], falhar = new Set<number>(), mentir = '', emBranco = false, semPagina = new Set<number>();
-  const con = { idsEmpenhosDoMes: async (ano: number, mes: number) => { listados.push(`${ano}/${mes}`); if (emBranco) return { ids: [], totalInformado: 0 }; return { ids: ids(ano, mes), totalInformado: mentir === `${ano}/${mes}` ? 9 : 1 }; }, empenho: async (id: number) => { lidos.push(id); if (falhar.has(id)) throw new Error('fora do ar'); return semPagina.has(id) ? null : { idOrigem: id }; }, retencoesDoPagamento: async () => [] } as unknown as Conector;
+  const con = { idsEmpenhosDoMes: async (ano: number, mes: number) => { listados.push(`${ano}/${mes}`); if (emBranco) return { ids: [], totalInformado: 0 }; return { ids: ids(ano, mes), totalInformado: mentir === `${ano}/${mes}` ? 9 : 1 }; }, empenho: async (id: number) => { lidos.push(id); if (falhar.has(id)) throw new Error('fora do ar'); return semPagina.has(id) ? null : { idOrigem: id }; } } as unknown as Conector;
   const rodar = (ate = Date.now() + 60_000) => coletarAnteriores(db, con, { desde: 2020, ate, hoje: HOJE, pausaMs: 0, gravar: async (e) => { await gravarEmpenho(e.idOrigem, { ano: Math.floor(e.idOrigem / 1000) }); } });
 
   it('sem tempo não lê nada; lista que não fecha com o total do portal não é aceita', async () => {
@@ -50,16 +50,12 @@ describe('exercícios anteriores', () => {
     expect(listados.every((x) => x.startsWith('2020/'))).toBe(true);
     expect((await coberturaPorAno(db, 2020, HOJE)).map((x) => [x.ano, x.completo, x.guardados])).toEqual([[2022, false, 0], [2021, true, 12], [2020, true, 12]]);
   });
-  it('desconto vazio com o portal em branco não é guardado', async () => {
-    const e = await gravarEmpenho(++seq, { ano: 2022 }), c = await contrato({ detalheLidoEm: HOJE });
-    await db.ligacaoContratoEmpenho.create({ data: { prefeituraId: P, contratoId: c.id, empenhoId: e.id, certeza: 'alta', motivo: 'teste' } });
-    await db.pagamento.create({ data: { prefeituraId: P, empenhoId: e.id, idOrigem: ++seq, numero: '1', data: d('2022-02-10'), valor: 50_00n } });
-    const ler = () => retencoesDosContratos(db, P, con, { ate: Date.now() + 60_000, pausaMs: 0 });
+  it('desconto vazio só vale com o portal no ar', async () => {
+    const e = await gravarEmpenho(++seq, { ano: 2022 }), noAr = conferirPortalNoAr(db, con, 0);
     semPagina = new Set([e.idOrigem]);
-    expect(await ler()).toMatchObject({ lidos: 0, falhas: 1 });
+    await expect(noAr()).rejects.toThrow(/em branco/);
     semPagina.clear();
-    expect(await ler()).toMatchObject({ lidos: 1, falhas: 0 });
-    await db.contrato.delete({ where: { id: c.id } });
+    await expect(noAr()).resolves.toBeUndefined();
   });
   it('ano completo não é lido de novo e a outra prefeitura não vê nada', async () => {
     listados = []; lidos = [];

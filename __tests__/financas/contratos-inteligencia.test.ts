@@ -25,30 +25,30 @@ const contrato = { inicio: d('2025-01-10'), assinatura: d('2025-01-05'), valorIn
 const HOJE = d('2026-06-30'), ANOS = new Set([2025, 2026]);
 
 describe('conciliação contrato × empenho × liquidação × pagamento', () => {
-  it('abate anulação e estorno, soma descontos e separa os exercícios (contrato plurianual)', () => {
+  it('abate anulação e estorno e separa os exercícios (contrato plurianual)', () => {
     const p1 = ev(180_00n), p2 = ev(-30_00n);
-    const c = conciliarContrato(contrato, [emp({ valor: 500_00n, anulado: 100_00n, liquidacoes: [ev(200_00n)], pagamentos: [p1, p2] }), emp({ ano: 2026, valor: 300_00n })], new Map([[p1.idOrigem, 20_00n], [p2.idOrigem, 0n]]), new Map(), ANOS, HOJE);
+    const c = conciliarContrato(contrato, [emp({ valor: 500_00n, anulado: 100_00n, liquidacoes: [ev(200_00n)], pagamentos: [p1, p2] }), emp({ ano: 2026, valor: 300_00n })], new Map(), ANOS, HOJE);
     expect(c.situacao).toBe('confirmada');
-    expect(c.confirmado).toMatchObject({ empenhadoBruto: 800_00n, anulado: 100_00n, empenhado: 700_00n, liquidado: 200_00n, pagoLiquido: 150_00n, retido: 20_00n, pago: 170_00n });
+    expect(c.confirmado).toMatchObject({ empenhadoBruto: 800_00n, anulado: 100_00n, empenhado: 700_00n, liquidado: 200_00n, pago: 150_00n });
     expect(c.porAno.map((a) => [a.ano, a.somas.empenhado])).toEqual([[2025, 400_00n], [2026, 300_00n]]);
     expect(c.saldoContratual).toBe(550_00n);
-    expect(c.pendentePagamento).toBe(30_00n);
+    expect(c.pendentePagamento).toBe(50_00n);
     expect(c.cobertura).toBe('completa');
   });
   it('restos a pagar cancelados saem do saldo de empenhos', () => {
     const e = emp({ valor: 500_00n, liquidacoes: [ev(200_00n)] });
-    expect(conciliarContrato(contrato, [e], new Map(), new Map([[e.idOrigem, 250_00n]]), ANOS, HOJE).saldoEmpenhos).toBe(50_00n);
+    expect(conciliarContrato(contrato, [e], new Map([[e.idOrigem, 250_00n]]), ANOS, HOJE).saldoEmpenhos).toBe(50_00n);
   });
   it('vínculo ambíguo não entra nos totais e recebe o rótulo', () => {
-    const c = conciliarContrato(contrato, [emp({ certeza: 'media', valor: 900_00n })], new Map(), new Map(), ANOS, HOJE);
+    const c = conciliarContrato(contrato, [emp({ certeza: 'media', valor: 900_00n })], new Map(), ANOS, HOJE);
     expect(c.situacao).toBe(NAO_CONFIRMADA);
     expect(c.confirmado.empenhado).toBe(0n);
     expect(c.aConfirmar.empenhado).toBe(900_00n);
   });
-  it('exercício não coletado e desconto não lido viram limitação, não zero calado', () => {
-    const c = conciliarContrato({ ...contrato, inicio: d('2023-01-01') }, [emp({ pagamentos: [ev(10_00n)] })], new Map(), new Map(), ANOS, HOJE);
+  it('exercício não coletado vira limitação, não zero calado', () => {
+    const c = conciliarContrato({ ...contrato, inicio: d('2023-01-01') }, [emp({ pagamentos: [ev(10_00n)] })], new Map(), ANOS, HOJE);
     expect(c.cobertura).toBe('parcial');
-    expect(c.limitacoes.join(' ')).toMatch(/2023, 2024.*menores que os reais.*Descontos ainda não lidos/);
+    expect(c.limitacoes.join(' ')).toMatch(/2023, 2024.*menores que os reais/);
   });
   it('valor atualizado: acréscimo, supressão e reajuste separados; termo excluído não conta', () => {
     const t = (valorAcrescido: bigint | null, acrescimoSupressao: boolean, excluido = false) => ({ valorAcrescido, acrescimoSupressao, excluido });
@@ -93,7 +93,7 @@ describe('contratos semelhantes', () => {
 });
 
 describe('pagamentos possivelmente duplicados', () => {
-  const pg = (o: { e?: Partial<PagamentoAnalise['empenho']>; id: number; dia: string; numero?: string }): PagamentoAnalise => ({ idOrigem: o.id, numero: o.numero ?? `${o.id}`, data: d(o.dia), valor: 500_00n, retido: 0n, empenho: { id: 1, numero: '10', credorDoc: '99', credorNome: 'EMPRESA TESTE', contaDespesa: '3.3.90.39', descricao: 'SERVICO TESTE', fonte: '1500', liquidacoes: [], totalPago: 1000_00n, totalLiquidado: 1000_00n, ...o.e } as PagamentoAnalise['empenho'] });
+  const pg = (o: { e?: Partial<PagamentoAnalise['empenho']>; id: number; dia: string; numero?: string }): PagamentoAnalise => ({ idOrigem: o.id, numero: o.numero ?? `${o.id}`, data: d(o.dia), valor: 500_00n, empenho: { id: 1, numero: '10', credorDoc: '99', credorNome: 'EMPRESA TESTE', contaDespesa: '3.3.90.39', descricao: 'SERVICO TESTE', fonte: '1500', liquidacoes: [], totalPago: 1000_00n, totalLiquidado: 1000_00n, ...o.e } as PagamentoAnalise['empenho'] });
   it('parcelas com liquidação própria não são apontadas', () => {
     const e = { liquidacoes: [{ valor: 500_00n, data: d('2025-03-01') }, { valor: 500_00n, data: d('2025-03-05') }] };
     expect(pagamentosCoincidentes([pg({ id: 1, dia: '2025-03-02', e }), pg({ id: 2, dia: '2025-03-06', e })])).toEqual([]);
@@ -117,7 +117,7 @@ describe('documentos e qualidade', () => {
     expect(v({ docs: [{ tipo: 'Contrato', titulo: 'x', situacao: 'lido', confianca: 'alta', campos: [] }] })).toBe('encontrado');
   });
   it('falta de dado essencial e de vínculo rebaixa a qualidade', () => {
-    const conc = conciliarContrato(contrato, [], new Map(), new Map(), ANOS, HOJE), ex = { documentosLidos: 0, pncpConfirmado: false, divergencias: 0, fonteAtrasada: false };
+    const conc = conciliarContrato(contrato, [], new Map(), ANOS, HOJE), ex = { documentosLidos: 0, pncpConfirmado: false, divergencias: 0, fonteAtrasada: false };
     expect(qualidadeContrato({ objeto: 'OBJETO DE TESTE COMPLETO', assinatura: null, inicio: null, fim: null, valorAtual: 0n, fornecedorDoc: '1', modalidade: '' }, conc, ex).nivel).toBe('DADOS INSUFICIENTES');
   });
   it('mascara CPF, e-mail e telefone, mas não o CNPJ', () => {
@@ -193,12 +193,12 @@ it('planilha: valor vira número e texto que começa com = não vira fórmula', 
 // casos que só apareceram ao rodar com os dados publicados de verdade (os valores aqui continuam sintéticos)
 describe('ajustes vindos das fontes reais', () => {
   it('conta dividida entre secretarias, com mesmo valor e histórico, não é duplicidade', () => {
-    const p = (id: number, orgao: string): PagamentoAnalise => ({ idOrigem: id, numero: `${id}`, data: d('2025-03-02'), valor: 500_00n, retido: 0n, empenho: { id, numero: `${id}`, credorDoc: '99', credorNome: 'EMPRESA TESTE', contaDespesa: '339039', descricao: 'SERVICO DE TELEFONIA MOVEL TESTE', fonte: '1500', orgao, unidade: 'U', projeto: 'P', liquidacoes: [], totalPago: 500_00n, totalLiquidado: 500_00n } });
+    const p = (id: number, orgao: string): PagamentoAnalise => ({ idOrigem: id, numero: `${id}`, data: d('2025-03-02'), valor: 500_00n, empenho: { id, numero: `${id}`, credorDoc: '99', credorNome: 'EMPRESA TESTE', contaDespesa: '339039', descricao: 'SERVICO DE TELEFONIA MOVEL TESTE', fonte: '1500', orgao, unidade: 'U', projeto: 'P', liquidacoes: [], totalPago: 500_00n, totalLiquidado: 500_00n } });
     expect(pagamentosCoincidentes([p(1, 'SAUDE'), p(2, 'OBRAS')])).toEqual([]);
     expect(pagamentosCoincidentes([p(1, 'SAUDE'), p(2, 'SAUDE')])).toHaveLength(1);
   });
   it('portal sem reforço: liquidado acima do empenhado vira limitação e reduz o saldo do contrato', () => {
-    const c = conciliarContrato(contrato, [emp({ valor: 100_00n, liquidacoes: [ev(400_00n)] })], new Map(), new Map(), ANOS, HOJE);
+    const c = conciliarContrato(contrato, [emp({ valor: 100_00n, liquidacoes: [ev(400_00n)] })], new Map(), ANOS, HOJE);
     expect(c.saldoContratual).toBe(850_00n);
     expect(c.saldoEmpenhos).toBe(0n);
     expect(c.limitacoes.join(' ')).toContain('não mostra reforços');

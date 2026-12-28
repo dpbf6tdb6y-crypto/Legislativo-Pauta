@@ -62,7 +62,7 @@ export default async function VisaoGeral({ searchParams }: { searchParams: Filtr
         <Numero rotulo="Valor atualizado" valor={brlCurto(t.atualizado)} title={brl(t.atualizado)} nota="soma dos itens na página do contrato" />
         <Numero rotulo="Empenhado" valor={brlCurto(t.empenhado)} title={brl(t.empenhado)} nota={`${t.vinculoConfirmado} contrato(s) com vínculo confirmado`} />
         <Numero rotulo="Liquidado" valor={brlCurto(t.liquidado)} title={brl(t.liquidado)} nota={`${pct(t.liquidado, t.empenhado)} do empenhado`} />
-        <Numero rotulo="Pago" valor={brlCurto(t.pago)} title={brl(t.pago)} nota="com os descontos lidos" />
+        <Numero rotulo="Pago" valor={brlCurto(t.pago)} title={brl(t.pago)} />
         <Numero rotulo="Vinculação não confirmada" valor={t.naoConfirmados} nota="fora dos totais acima" href={href({ aviso: 'nao_confirmados' })} />
       </div>
 

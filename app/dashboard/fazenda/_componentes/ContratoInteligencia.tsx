@@ -25,7 +25,7 @@ export default async function ContratoInteligencia({ db, id, perfil }: { db: DbP
   const outros = new Map((await db.contrato.findMany({ where: { id: { in: x.pares.map((p) => (p.contratoAId === id ? p.contratoBId : p.contratoAId)) } }, select: { id: true, numero: true, ano: true, fornecedorNome: true } })).map((o) => [o.id, o]));
   const itensPortal = await db.itemContrato.findMany({ where: { contratoId: id }, orderBy: { totalAtual: 'desc' }, take: 100 });
   const itens = c.pncp?.numeroCompra ? await db.itemContratacao.findMany({ where: { numeroCompra: c.pncp.numeroCompra, OR: [{ fornecedorDoc: c.fornecedorDoc }, { fornecedorDoc: '' }] }, orderBy: { item: 'asc' }, take: 100 }) : [];
-  const linha = (rotulo: string, s: Somas) => <tr key={rotulo}><td>{rotulo}</td><td className="n">{s.empenhos}</td><td className="n">{brl(s.empenhadoBruto)}</td><td className="n">{brl(s.anulado)}</td><td className="n">{brl(s.empenhado)}</td><td className="n">{brl(s.liquidado)}</td><td className="n">{brl(s.pagoLiquido)}</td><td className="n">{brl(s.retido)}</td><td className="n"><b>{brl(s.pago)}</b></td></tr>;
+  const linha = (rotulo: string, s: Somas) => <tr key={rotulo}><td>{rotulo}</td><td className="n">{s.empenhos}</td><td className="n">{brl(s.empenhadoBruto)}</td><td className="n">{brl(s.anulado)}</td><td className="n">{brl(s.empenhado)}</td><td className="n">{brl(s.liquidado)}</td><td className="n"><b>{brl(s.pago)}</b></td></tr>;
   const Vinculo = ({ emp, conf }: { emp: (typeof c.empenhos)[number]; conf: boolean }) => (
     <form action={decidirVinculo} className="flex flex-wrap gap-1">
       <input type="hidden" name="contratoId" value={id} /><input type="hidden" name="empenhoId" value={emp.id} />
@@ -43,7 +43,7 @@ export default async function ContratoInteligencia({ db, id, perfil }: { db: DbP
           <div><div className="text-xs text-slate-500">Saldo de empenhos / a pagar</div>{r.situacao === 'confirmada' ? `${brl(r.saldoEmpenhos)} / ${brl(r.pendentePagamento)}` : 'não calculado'}</div>
         </div>
         {r.situacao === 'confirmada' ? (
-          <table className="tabela !text-xs min-w-[800px]"><thead><tr><th>Exercício</th><th className="n">Empenhos</th><th className="n">Empenhado bruto</th><th className="n">Anulado</th><th className="n">Empenhado</th><th className="n">Liquidado</th><th className="n">Pago líquido</th><th className="n">Descontos</th><th className="n">Pago</th></tr></thead><tbody>{r.porAno.map((a) => linha(String(a.ano), a.somas))}{r.porAno.length > 1 && linha('Total', r.confirmado)}</tbody></table>
+          <table className="tabela !text-xs min-w-[800px]"><thead><tr><th>Exercício</th><th className="n">Empenhos</th><th className="n">Empenhado bruto</th><th className="n">Anulado</th><th className="n">Empenhado</th><th className="n">Liquidado</th><th className="n">Pago</th></tr></thead><tbody>{r.porAno.map((a) => linha(String(a.ano), a.somas))}{r.porAno.length > 1 && linha('Total', r.confirmado)}</tbody></table>
         ) : <p className="text-sm">{r.situacao === NAO_CONFIRMADA ? <><b>{NAO_CONFIRMADA}.</b> Há empenhos do mesmo fornecedor no período, mas nada prova que são deste contrato. Por isso eles não entram nas contas.</> : 'Nenhum empenho identificado para este contrato nas fontes coletadas.'}</p>}
         {x.qualidade.motivos.length > 0 && <p className="text-xs mt-2">Falta para dados suficientes: {x.qualidade.motivos.join('; ')}.</p>}
         {r.limitacoes.length > 0 && <ul className="list-disc pl-5 text-xs text-slate-600 mt-1">{r.limitacoes.map((l) => <li key={l}>{l}</li>)}</ul>}
