@@ -86,7 +86,10 @@ describe('sinais de favorecimento', () => {
     await db.liquidacao.create({ data: { prefeituraId: P, empenhoId: e.id, idOrigem: ++seq, numero: '1', data: d('2021-05-10'), valor: 50_00n } });
     await gravarEmpenho(++seq, { credorDoc: '44444444000144', credorNome: 'ENTIDADE TESTE', contaDespesa: '335043', descricao: 'REPASSE MENSAL', valor: 90_000_00n });
     await gravarEmpenho(++seq, { credorDoc: '55555555000155', credorNome: 'ENTIDADE COM TERMO', contaDespesa: '335043', descricao: 'REPASSE TERMO DE FOMENTO 1/2021', valor: 90_000_00n });
-    for (const [a, b] of [['2024-07-01', '2025-07-01'], ['2025-07-02', '2026-07-02']]) await contrato({ fornecedorDoc: '77777777000177', fornecedorNome: 'EMPRESA EMERGENCIAL TESTE', modalidade: 'DISPENSA', objeto: 'LOCAÇÃO EMERGENCIAL DE VEÍCULOS', assinatura: d(a), inicio: d(a), fim: d(b) });
+    for (const [a, b] of [['2024-07-01', '2025-07-01'], ['2025-07-02', '2026-07-02']]) {
+      for (const [fornecedorDoc, fornecedorNome, valor] of [['77777777000177', 'EMPRESA EMERGENCIAL TESTE', 200_000_00n], ['99999999000199', 'COMPRA PEQUENA TESTE', 500_00n]] as const)
+        await contrato({ fornecedorDoc, fornecedorNome, modalidade: 'DISPENSA', objeto: 'LOCAÇÃO EMERGENCIAL DE VEÍCULOS', valorInicial: valor, valorAtual: valor, assinatura: d(a), inicio: d(a), fim: d(b) });
+    }
     const longa = await contrato({ fornecedorDoc: '88888888000188', fornecedorNome: 'EMPRESA LONGA TESTE', modalidade: 'DISPENSA', objeto: 'LIMPEZA URBANA EM CARÁTER EMERGENCIAL', assinatura: d('2024-01-10'), inicio: d('2024-01-10'), fim: d('2025-07-10') });
     await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR SERVIÇO PRESTADO SEM CONTRATO', valor: 9_000_00n });
     await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR DESAPROPRIAÇÃO', valor: 9_000_00n });
