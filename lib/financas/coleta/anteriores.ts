@@ -8,8 +8,8 @@ import type { Conector, EmpenhoC } from '@/lib/financas/conectores/tipos';
 export const ANO_INICIAL = 2020;
 export const fonteDoAno = (ano: number) => `empenhos_${ano}`;
 interface Andamento { total: number; meses: number; pendentes: number[]; completo: boolean }
-const VAZIO: Andamento = { total: 0, meses: 0, pendentes: [], completo: false };
-const ler = (resumo: string | undefined): Andamento => { try { return { ...VAZIO, ...JSON.parse(resumo ?? '{}') }; } catch { return VAZIO; } };
+const vazio = (): Andamento => ({ total: 0, meses: 0, pendentes: [], completo: false });
+const ler = (resumo: string | undefined): Andamento => { try { return { ...vazio(), ...JSON.parse(resumo ?? '{}') }; } catch { return vazio(); } };
 
 export interface OpcoesAnteriores {
   desde?: number; ate: number; // hora (ms) em que para, mesmo sem terminar
@@ -45,6 +45,8 @@ export async function coletarAnteriores(db: DbPrefeitura, con: Conector, op: Opc
       while (a.meses < 12 && !passou()) {
         const mes = a.meses + 1, r = await con.idsEmpenhosDoMes(ano, mes, op.log);
         if (r.ids.length !== r.totalInformado) throw new Error(`lista de empenhos ${ano}/${mes} incompleta: ${r.ids.length} de ${r.totalInformado}`);
+        // durante a atualização da madrugada o portal responde, mas mostra tudo em branco: mês fechado sem nenhum empenho não vale como lido
+        if (r.totalInformado === 0) throw new Error(`lista de empenhos ${ano}/${mes} veio vazia: o portal pode estar em atualização`);
         const conhecidos = new Set((await db.empenho.findMany({ where: { idOrigem: { in: r.ids } }, select: { idOrigem: true } })).map((e) => e.idOrigem));
         a.pendentes.push(...r.ids.filter((i) => !conhecidos.has(i)));
         a.total += r.totalInformado; a.meses = mes;
@@ -60,7 +62,8 @@ export async function coletarAnteriores(db: DbPrefeitura, con: Conector, op: Opc
           const id = fila[pos++];
           try {
             const e = await con.empenho(id);
-            if (e) await op.gravar(e);
+            if (!e) throw new Error(`empenho ${id}: página em branco`);
+            await op.gravar(e);
             feitos.add(id); seguidas = 0;
           } catch { seguidas++; falhas++; }
           if (feitos.size && feitos.size % 500 === 0) { op.log?.(`empenhos ${ano}: ${feitos.size}/${fila.length}`); await salvar(); }
@@ -84,17 +87,31 @@ export async function coletarAnteriores(db: DbPrefeitura, con: Conector, op: Opc
   return out;
 }
 
+/** Pagamento sem desconto e portal em atualização mostram a mesma página vazia. Antes de aceitar "sem desconto",
+ *  confere se um empenho já conhecido ainda abre (a resposta boa vale por 20 s). */
+export function conferirPortalNoAr(db: DbPrefeitura, con: Conector, validadeMs = 20_000) {
+  let id: number | null | undefined, boaAte = 0;
+  return async () => {
+    if (Date.now() < boaAte) return;
+    if (id === undefined) id = (await db.empenho.findFirst({ orderBy: { id: 'desc' }, select: { idOrigem: true } }))?.idOrigem ?? null;
+    if (id !== null && !(await con.empenho(id))) throw new Error('o portal está mostrando páginas em branco: pode estar em atualização');
+    boaAte = Date.now() + validadeMs;
+  };
+}
+
 /** Descontos dos pagamentos de anos anteriores, só dos empenhos com contrato comprovado (os outros não entram em conta de contrato). */
 export async function retencoesDosContratos(db: DbPrefeitura, prefeituraId: string, con: Conector, op: { ate: number; pausaMs?: number; log?: (m: string) => void }) {
   const ligs = await db.ligacaoContratoEmpenho.findMany({ where: { certeza: 'alta' }, select: { empenhoId: true } }), certos = new Set(ligs.map((l) => l.empenhoId));
   const lidas = new Set((await db.retencaoLeitura.findMany({ select: { pagamentoIdOrigem: true } })).map((x) => x.pagamentoIdOrigem));
   const fila = (await db.pagamento.findMany({ select: { idOrigem: true, empenhoId: true }, orderBy: { data: 'desc' } })).filter((p) => certos.has(p.empenhoId) && !lidas.has(p.idOrigem)).map((p) => p.idOrigem);
   let pos = 0, lidos = 0, falhas = 0, seguidas = 0;
+  const noAr = conferirPortalNoAr(db, con);
   const trabalhador = async () => {
     while (pos < fila.length && seguidas < 30 && Date.now() < op.ate) {
       const id = fila[pos++];
       try {
         const itens = await con.retencoesDoPagamento(id);
+        if (!itens.length) await noAr();
         await db.retencao.deleteMany({ where: { pagamentoIdOrigem: id } });
         if (itens.length) await db.retencao.createMany({ data: itens.map((x) => ({ ...x, prefeituraId })) });
         await db.retencaoLeitura.create({ data: { prefeituraId, pagamentoIdOrigem: id, total: itens.reduce((s, x) => s + x.valor, 0n), itens: itens.length } });

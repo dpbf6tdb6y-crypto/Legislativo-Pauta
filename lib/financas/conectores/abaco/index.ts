@@ -330,10 +330,12 @@ export class ConectorAbaco implements Conector {
     for (let m = desdeMes; m <= ateMes; m++) {
       const r = await this.idsEmpenhosDoMes(opts.ano, m, opts.progresso);
       if (r.ids.length !== r.totalInformado) throw new Error(`lista de empenhos ${opts.ano}/${m} incompleta: ${r.ids.length} de ${r.totalInformado}`);
+      // mês fechado sem nenhum empenho: o portal em atualização mostra tudo em branco
+      if (r.totalInformado === 0 && (m < ateMes || opts.ano < hoje.getFullYear())) throw new Error(`lista de empenhos ${opts.ano}/${m} veio vazia: o portal pode estar em atualização`);
       ids.push(...r.ids);
     }
     const novos = ids.filter((i) => !conhecidos.has(i));
-    const fila = [...new Set([...novos, ...opts.idsParaReler])];
+    const fila = [...new Set([...novos, ...opts.idsParaReler])], listados = new Set(ids);
     opts.progresso?.(`empenhos a ler: ${novos.length} novos + ${opts.idsParaReler.length} com saldo em aberto`);
     let verificados = 0;
     let entregues = 0;
@@ -351,8 +353,12 @@ export class ConectorAbaco implements Conector {
           if (e) {
             await comLimite(opts.aoReceber(e), 120_000, `gravar empenho ${id}`);
             entregues++;
+            seguidas = 0;
+          } else {
+            // página em branco: um empenho apagado do portal é possível, vários seguidos são o portal fora do ar
+            seguidas++;
+            if (listados.has(id)) falhas.push(id);
           }
-          seguidas = 0;
         } catch {
           seguidas++;
           falhas.push(id); // tenta de novo na próxima coleta (não está gravado, então volta como "novo")

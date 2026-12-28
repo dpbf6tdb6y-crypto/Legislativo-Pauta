@@ -17,7 +17,7 @@ import { atualizarSemelhancas, empenhoAntes, historicoEmpenho, prepararHistorico
 import { coletarFontesPublicas } from '@/lib/financas/contratos/coleta';
 import { coletarPaginasContratos } from '@/lib/financas/contratos/portal';
 import { chaveLigada } from '@/lib/financas/chaves';
-import { coletarAnteriores, retencoesDosContratos } from './anteriores';
+import { coletarAnteriores, conferirPortalNoAr, retencoesDosContratos } from './anteriores';
 
 export interface OpcoesColeta {
   ano: number;
@@ -414,12 +414,13 @@ async function coletarComTrava(
         const avisar = progressoParcial(`retencoes ${op.ano}`);
         avisar(`retenções a ler: ${fila.length} pagamento(s) de ${pags.length}`);
         let pos = 0, feitos = 0, total = BigInt(0);
-        const falhas: string[] = [];
+        const falhas: string[] = [], noAr = conferirPortalNoAr(db, con);
         const trabalhador = async () => {
           while (pos < fila.length) {
             const id = fila[pos++];
             try {
               const itens = await con.retencoesDoPagamento(id);
+              if (!itens.length) await noAr();
               const soma = itens.reduce((s, x) => s + x.valor, BigInt(0));
               total += soma;
               await db.retencao.deleteMany({ where: { pagamentoIdOrigem: id } });

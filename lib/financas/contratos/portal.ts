@@ -25,6 +25,8 @@ export async function coletarPaginasContratos(db: DbPrefeitura, prefeituraId: st
       const c = vez[pos++];
       try {
         const d = await con.detalheContrato!(c.idOrigem);
+        // página em branco (portal em atualização) não apaga o que já foi lido
+        if (d && !d.itens.length && !d.dotacoes.length && !d.anexos.length && c.valorItens !== null) throw new Error('a página veio sem itens nem despesas, e antes tinha');
         if (d) {
           const soma = (k: 'totalAnterior' | 'totalAtual') => d.itens.reduce((s, i) => s + i[k], 0n), valorItens = d.itens.length ? soma('totalAtual') : null;
           await db.$transaction(async (tx) => {
