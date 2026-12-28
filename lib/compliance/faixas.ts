@@ -26,7 +26,7 @@ export const DEFINICOES_PARAMETROS: { chave: keyof Parametros; padrao: number; r
   { chave: 'paradoPontos', padrao: 10, rotulo: 'Dinheiro parado: atraso mínimo (pontos percentuais)', ajuda: 'Parte do ano decorrida menos parte empenhada da dotação.', min: 0, max: 100 },
   { chave: 'paradoSaldoMinimoReais', padrao: 1_000_000, rotulo: 'Dinheiro parado: saldo mínimo (R$)', ajuda: 'Dotação atualizada menos empenhado.', min: 0, max: 1e12 },
   { chave: 'cobrancaPrazoDias', padrao: 7, rotulo: 'Prazo do botão "Pedir explicação" (dias)', ajuda: 'Dias corridos a partir de hoje.', min: 1, max: 90 },
-  { chave: 'contratosDesdeAno', padrao: 2020, rotulo: 'Inteligência de contratos: analisar a partir do ano', ajuda: 'Contratos mais antigos só entram se ainda estiverem vigentes. Nada é apagado.', min: 2000, max: 2100 },
+  { chave: 'contratosDesdeAno', padrao: 2021, rotulo: 'Inteligência de contratos: analisar a partir do ano', ajuda: 'Contratos mais antigos só entram se ainda estiverem vigentes. Ao recuar o ano, a rotina da madrugada passa a ler também os empenhos dele. Nada é apagado.', min: 2000, max: 2100 },
 ];
 
 export const PARAMETROS_PADRAO = Object.fromEntries(DEFINICOES_PARAMETROS.map((d) => [d.chave, d.padrao])) as unknown as Parametros;

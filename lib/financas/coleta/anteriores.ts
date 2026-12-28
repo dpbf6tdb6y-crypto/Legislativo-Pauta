@@ -2,10 +2,9 @@
 // um pedaço por noite, até completar. O que falta de cada ano fica guardado em FonteColeta ("empenhos_2024"), então a noite seguinte
 // continua do ponto em que parou, sem listar tudo de novo. Ano completo não é lido outra vez.
 import type { DbPrefeitura } from '@/lib/financas/db';
-import { emLotes } from '@/lib/financas/contratos/dados';
+import { anoInicial, emLotes } from '@/lib/financas/contratos/dados';
 import type { Conector, EmpenhoC } from '@/lib/financas/conectores/tipos';
 
-export const ANO_INICIAL = 2020;
 export const fonteDoAno = (ano: number) => `empenhos_${ano}`;
 interface Andamento { total: number; meses: number; pendentes: number[]; completo: boolean }
 const vazio = (): Andamento => ({ total: 0, meses: 0, pendentes: [], completo: false });
@@ -18,7 +17,7 @@ export interface OpcoesAnteriores {
 }
 
 /** Empenhos de um exercício: quantos o portal informa e quantos já estão guardados. */
-export async function coberturaPorAno(db: DbPrefeitura, desde = ANO_INICIAL, hoje = new Date()) {
+export async function coberturaPorAno(db: DbPrefeitura, desde: number, hoje = new Date()) {
   const [fontes, grupos, pagos] = await Promise.all([
     db.fonteColeta.findMany({ where: { fonte: { startsWith: 'empenhos_' } } }),
     db.empenho.groupBy({ by: ['ano'], where: { ano: { gte: desde } }, _count: { _all: true } }),
@@ -32,9 +31,10 @@ export async function coberturaPorAno(db: DbPrefeitura, desde = ANO_INICIAL, hoj
 
 export async function coletarAnteriores(db: DbPrefeitura, con: Conector, op: OpcoesAnteriores) {
   if (!con.idsEmpenhosDoMes) return { motivo: 'a fonte não lista empenhos por mês' };
+  const desde = op.desde ?? await anoInicial(db);
   const hoje = op.hoje ?? new Date(), out: Record<string, unknown> = {};
   const passou = () => Date.now() >= op.ate;
-  for (let ano = hoje.getUTCFullYear() - 1; ano >= (op.desde ?? ANO_INICIAL); ano--) {
+  for (let ano = hoje.getUTCFullYear() - 1; ano >= desde; ano--) {
     const fonte = fonteDoAno(ano), antes = await db.fonteColeta.findFirst({ where: { fonte } });
     const a = ler(antes?.resumo);
     if (a.completo) continue;

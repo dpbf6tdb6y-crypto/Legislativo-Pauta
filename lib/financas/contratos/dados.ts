@@ -20,7 +20,7 @@ export async function anosComEmpenhos(db: DbPrefeitura): Promise<Set<number>> {
   return new Set([...cs.flatMap((c) => [...c.resumo.matchAll(/"empenhos (\d{4})"/g)].map((m) => Number(m[1]))), ...anteriores]);
 }
 
-/** Primeiro ano analisado ("Parâmetros e prazos", padrão 2020). Contrato mais antigo só entra se estiver vigente. */
+/** Primeiro ano analisado ("Parâmetros e prazos", padrão 2021). Contrato mais antigo só entra se estiver vigente. */
 export async function anoInicial(db: DbPrefeitura): Promise<number> {
   return montarParametros(await db.parametroCompliance.findMany({ where: { chave: 'contratosDesdeAno' } })).contratosDesdeAno;
 }

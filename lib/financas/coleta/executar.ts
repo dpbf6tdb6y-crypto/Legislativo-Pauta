@@ -44,7 +44,7 @@ export interface OpcoesColeta {
   /** páginas dos contratos no portal: itens, despesas e anexos (quantas por coleta) */
   paginasContratos?: number;
   /** exercícios anteriores, em pedaços: até que ano voltar e por quantos minutos por coleta */
-  anteriores?: { desde: number; minutos: number };
+  anteriores?: { desde?: number; minutos: number };
 }
 
 export function criarConector(pref: { id: string; conector: string; conectorConfig: string }): Conector {

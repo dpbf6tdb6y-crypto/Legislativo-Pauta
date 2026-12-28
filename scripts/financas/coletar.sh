@@ -6,7 +6,7 @@
 # Anos fechados (uma vez, demora horas):
 #   /bin/bash /app-segov/scripts/financas/coletar.sh --historico 2020-2025
 #
-# Empenhos e pagamentos de 2020 em diante: a noturna lê um pedaço por noite até completar. Para fazer de uma vez:
+# Empenhos e pagamentos dos anos anteriores (desde 2021; muda em "Parâmetros e prazos"): a noturna lê um pedaço por noite até completar. Para fazer de uma vez:
 #   LIMITE_COLETA=24h /bin/bash /app-segov/scripts/financas/coletar.sh --so anteriores --minutos 1380
 #
 # - flock: uma coleta de cada vez (a carga inicial pode durar mais que um dia).
