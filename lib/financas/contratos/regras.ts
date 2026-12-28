@@ -9,7 +9,7 @@ import { valorPorTermos } from './conciliacao';
 import { diasUteis, ehContratacaoDireta, ehDispensa, ehObra, limiteDispensa } from './legal';
 import { pagamentosCoincidentes, type PagamentoAnalise } from './pagamentos';
 import { agruparPorObjeto } from './semelhanca';
-import { ehPublicaOuConcessionaria, normalizar, palavras } from './texto';
+import { ehPublicaOuConcessionaria, mascarar, normalizar, palavras } from './texto';
 import { alcancaMunicipio, divergenciasPncp, sancaoVigente } from './fontes';
 
 export const LEI = 'https://www.planalto.gov.br/ccivil_03/_ato2019-2022/2021/lei/L14133.htm';
@@ -27,7 +27,7 @@ export function base(db: DbPrefeitura, hoje = new Date()): Promise<ContratoCompl
 }
 export const data = (d: Date | null) => (d ? d.toISOString().slice(0, 10).split('-').reverse().join('/') : 'não informada');
 export const nome = (c: { numero: string; ano: number; fornecedorNome: string }) => `Contrato ${c.numero}/${c.ano} (${c.fornecedorNome})`;
-export const ev = (rotulo: string, valor: string, fonte = PORTAL): Evidencia => ({ rotulo, valor, fonte });
+export const ev = (rotulo: string, valor: string, fonte = PORTAL): Evidencia => ({ rotulo, valor: mascarar(valor), fonte });
 export const doContrato = (c: ContratoCompleto, codigo: string, a: Omit<Achado, 'chaveUnica' | 'entidade' | 'entidadeId'> & { sufixo?: string }): Achado => {
   const { sufixo, ...resto } = a;
   return { chaveUnica: `${codigo}:${c.idOrigem}${sufixo ? `:${sufixo}` : ''}`, entidade: 'contrato', entidadeId: String(c.id), ...resto };

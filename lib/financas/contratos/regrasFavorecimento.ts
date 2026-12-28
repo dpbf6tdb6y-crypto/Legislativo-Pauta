@@ -256,12 +256,12 @@ export const REGRAS_FAVORECIMENTO: DefRegra[] = [
   {
     codigo: 'IC26', versao: 1, gravidade: 'grave', titulo: 'Serviço pago por indenização ou com empenho feito depois',
     baseLegal: 'Lei 4.320/1964, art. 60; Lei 14.133/2021, arts. 95, § 2º, e 149; Lei 8.666/1993, art. 59, parágrafo único', fonteJuridica: 'https://www.planalto.gov.br/ccivil_03/leis/l4320.htm', vigenteDesde: '1964-05-05',
-    descricao: 'Aponta empenho a empresa cujo próprio histórico fala em indenização por serviço prestado, em empenho a posteriori ou em falta de empenho prévio.', condicoes: 'Credor pessoa jurídica e valor acima do mínimo.', dadosNecessarios: 'Histórico do empenho.', excecoes: 'Desapropriação, decisão judicial, indenização trabalhista, seguro e subsídio previsto em lei ficam de fora.',
+    descricao: 'Aponta empenho a empresa cujo próprio histórico fala em indenização por serviço prestado, em empenho a posteriori ou em falta de empenho prévio.', condicoes: 'Credor pessoa jurídica e valor acima do mínimo.', dadosNecessarios: 'Histórico do empenho.', excecoes: 'Desapropriação, decisão judicial, indenização trabalhista, folha de pagamento, seguro e subsídio previsto em lei ficam de fora.',
     parametrosPadrao: { valorMinimoReais: 5000 },
     async avaliar(db, p) {
       const min = BigInt(Math.round(Number(p.valorMinimoReais ?? 5000) * 100));
       const es = await db.empenho.findMany({ where: { ano: { gte: await anoInicial(db) }, OR: ['indeniza', 'indemniza', 'posteriori', 'empenho prévio', 'empenho previo'].map((t) => ({ descricao: { contains: t, mode: 'insensitive' as const } })) }, select: { id: true, numero: true, data: true, credorDoc: true, credorNome: true, descricao: true, valor: true, anulado: true } });
-      return es.filter((e) => empresa({ fornecedorDoc: e.credorDoc }) && e.valor - e.anulado >= min && pagoSemCobertura(e.descricao)).map((e) => ({
+      return es.filter((e) => empresa({ fornecedorDoc: e.credorDoc }) && !/^FOLHA\b/i.test(e.credorNome) && e.valor - e.anulado >= min && pagoSemCobertura(e.descricao)).map((e) => ({
         chaveUnica: `IC26:${e.id}`, entidade: 'empenho' as const, entidadeId: String(e.id), confianca: 'media' as const,
         resumo: `${e.credorNome}: empenho ${e.numero}, de ${brl(e.valor - e.anulado)}, pode indicar serviço prestado sem contrato vigente ou sem empenho prévio`, valorEncontrado: brl(e.valor - e.anulado),
         evidencias: [ev('Empenho', `${e.numero}, de ${data(e.data)}`), ev('Histórico publicado', e.descricao.slice(0, 500))],

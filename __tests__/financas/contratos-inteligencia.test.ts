@@ -8,13 +8,13 @@ import { verificarDocumentos, qualidadeContrato } from '@/lib/financas/contratos
 import { alcancaMunicipio, divergenciasPncp } from '@/lib/financas/contratos/fontes';
 import { compararPrecos } from '@/lib/financas/contratos/precos';
 import { numeroContrato, relacionar } from '@/lib/financas/contratos/coleta';
-import { extrairCampos, mascarar, textoLegivel } from '@/lib/financas/contratos/documentos';
+import { extrairCampos, textoLegivel } from '@/lib/financas/contratos/documentos';
 import { lerSancoes } from '@/lib/financas/conectores/cgu';
 import { conferirEndereco, lerPublico, FonteIndisponivel } from '@/lib/financas/conectores/publico';
 import { lerContratoPncp, partesCompra } from '@/lib/financas/conectores/pncp';
 import { planilha } from '@/lib/financas/contratos/planilha';
 import { numerosCitados } from '@/lib/financas/coleta/ligacoes';
-import { docVisivel, palavras, unidadesCitadas } from '@/lib/financas/contratos/texto';
+import { docVisivel, mascarar, palavras, unidadesCitadas } from '@/lib/financas/contratos/texto';
 import * as XLSX from 'xlsx';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);

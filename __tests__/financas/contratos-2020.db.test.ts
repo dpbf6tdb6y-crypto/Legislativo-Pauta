@@ -91,13 +91,16 @@ describe('sinais de favorecimento', () => {
         await contrato({ fornecedorDoc, fornecedorNome, modalidade: 'DISPENSA', objeto: 'LOCAÇÃO EMERGENCIAL DE VEÍCULOS', valorInicial: valor, valorAtual: valor, assinatura: d(a), inicio: d(a), fim: d(b) });
     }
     const longa = await contrato({ fornecedorDoc: '88888888000188', fornecedorNome: 'EMPRESA LONGA TESTE', modalidade: 'DISPENSA', objeto: 'LIMPEZA URBANA EM CARÁTER EMERGENCIAL', assinatura: d('2024-01-10'), inicio: d('2024-01-10'), fim: d('2025-07-10') });
-    await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR SERVIÇO PRESTADO SEM CONTRATO', valor: 9_000_00n });
+    await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR SERVIÇO PRESTADO SEM CONTRATO, AUTORIZADO POR CPF: 123.456.789-09', valor: 9_000_00n });
+    await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'FOLHA DE RESCISAO TESTE', descricao: 'INDENIZAÇÃO DE FÉRIAS', valor: 9_000_00n });
     await gravarEmpenho(++seq, { credorDoc: '66666666000166', credorNome: 'EMPRESA INDENIZADA', descricao: 'INDENIZAÇÃO POR DESAPROPRIAÇÃO', valor: 9_000_00n });
     expect((await achados('IC18')).map((a) => a.chaveUnica)).toEqual([`IC18:${doc}`]);
     expect((await achados('IC19')).map((a) => a.valorEncontrado)).toEqual(['40 dias']);
     expect((await achados('IC25')).map((a) => a.entidadeId)).toEqual([String(c.id)]);
     expect((await achados('IC24')).map((a) => a.resumo).join()).toMatch(/^ENTIDADE TESTE/);
-    expect((await achados('IC26')).length).toBe(1);
+    const indenizados = await achados('IC26');
+    expect(indenizados).toHaveLength(1);
+    expect(JSON.stringify(indenizados[0].evidencias)).not.toContain('123.456.789-09');
     const emergenciais = await achados('IC27');
     expect(emergenciais).toHaveLength(2);
     expect(emergenciais.find((a) => a.entidadeId === String(longa.id))?.resumo).toMatch(/547 dias/);

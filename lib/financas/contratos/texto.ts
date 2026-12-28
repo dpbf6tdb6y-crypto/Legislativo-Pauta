@@ -62,6 +62,15 @@ export function vetores(objetos: string[][]): Vetor[] {
 /** CPF não aparece inteiro nas telas e nos arquivos da inteligência de contratos; CNPJ é público e aparece. */
 export const docVisivel = (doc: string) => (/^\d{11}$/.test(doc) ? `***.${doc.slice(3, 6)}.${doc.slice(6, 9)}-**` : doc);
 
+/** Tira CPF, e-mail e telefone de um texto publicado antes de mostrar ou gravar. */
+export function mascarar(t: string): string {
+  return t
+    .replace(/\b\d{3}\.?\d{3}\.?\d{3}\s?-\s?\d{2}\b/g, '***.***.***-**')
+    .replace(/(\bCPF\b[^\d\n]{0,20})\d{11}\b/gi, '$1***********')
+    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[e-mail]')
+    .replace(/\(\d{2}\)\s?9?\s?\d{4}[-\s]?\d{4}\b/g, '[telefone]');
+}
+
 /** Como a confiança guardada (alta, media, baixa) aparece escrita. */
 export const nivelConfianca = (c: string) => (c === 'media' ? 'média' : c);
 

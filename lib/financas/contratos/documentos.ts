@@ -6,7 +6,7 @@ import { mkdtemp, readFile, readdir, rm, writeFile } from 'fs/promises';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
-import { normalizar } from './texto';
+import { mascarar, normalizar } from './texto';
 
 const rodar = promisify(execFile);
 export type Confianca = 'alta' | 'media' | 'baixa';
@@ -14,14 +14,6 @@ export interface Campo { campo: string; valor: string; pagina: number; confianca
 export interface Leitura { sha256: string; bytes: number; metodo: 'texto' | 'ocr' | ''; confianca: Confianca | ''; paginas: string[]; situacao: 'lido' | 'sem_texto'; erro: string }
 
 export const MAX_PAGINAS_OCR = 40;
-
-export function mascarar(t: string): string {
-  return t
-    .replace(/\b\d{3}\.?\d{3}\.?\d{3}\s?-\s?\d{2}\b/g, '***.***.***-**')
-    .replace(/(\bCPF\b[^\d\n]{0,20})\d{11}\b/gi, '$1***********')
-    .replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, '[e-mail]')
-    .replace(/\(\d{2}\)\s?9?\s?\d{4}[-\s]?\d{4}\b/g, '[telefone]');
-}
 
 /** Um texto que veio de fonte sem mapa de letras sai como lixo: mede a proporção de letras em palavras de verdade. */
 export function textoLegivel(t: string): boolean {
