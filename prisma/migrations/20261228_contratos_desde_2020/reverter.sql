@@ -4,6 +4,7 @@ BEGIN;
 DROP TABLE IF EXISTS "fin_item_contrato";
 DROP TABLE IF EXISTS "fin_dotacao_contrato";
 DROP TABLE IF EXISTS "fin_empresa_fornecedor";
+ALTER TABLE "fin_contrato_pncp" DROP COLUMN IF EXISTS "fundamento";
 ALTER TABLE "fin_contrato" DROP COLUMN IF EXISTS "valorItensInicial";
 ALTER TABLE "fin_contrato" DROP COLUMN IF EXISTS "valorItens";
 ALTER TABLE "fin_contrato" DROP COLUMN IF EXISTS "detalheLidoEm";

@@ -7,7 +7,7 @@ import { pelaDespesaDoContrato } from '@/lib/financas/coleta/ligacoes';
 import { valorAtualizado } from '@/lib/financas/contratos/dados';
 import { limiteDispensa } from '@/lib/financas/contratos/legal';
 import { vezesDoPrazo } from '@/lib/financas/contratos/regras';
-import { adiantamento, citaAtaExterna, citaInstrumento, falaDePublicidade, pagoSemCobertura } from '@/lib/financas/contratos/regrasFavorecimento';
+import { adiantamento, citaAtaExterna, citaInstrumento, dispensaEmergencial, ehEmergencial, falaDePublicidade, pagoSemCobertura } from '@/lib/financas/contratos/regrasFavorecimento';
 import { categoria, ehPublicaOuConcessionaria } from '@/lib/financas/contratos/texto';
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
@@ -115,4 +115,13 @@ describe('instrumento da parceria citado no empenho', () => {
     ['REPASSE TF N° 3/2024', true],
     ['SUBVENÇÃO SOCIAL REFERENTE A MARÇO', false],
   ])('%s', (t, esperado) => expect(citaInstrumento(t)).toBe(esperado));
+});
+
+describe('dispensa emergencial', () => {
+  it('reconhece pelo amparo legal do PNCP e pelo objeto', () => {
+    expect(dispensaEmergencial('Lei 14.133/2021, Art. 75, VIII')).toBe(true);
+    expect(dispensaEmergencial('Lei 14.133/2021, Art. 75, II')).toBe(false);
+    expect(ehEmergencial('CONTRATAÇÃO EMERGENCIAL DE EMPRESA')).toBe(true);
+    expect(ehEmergencial('SERVIÇOS DE URGÊNCIA E EMERGÊNCIA')).toBe(false);
+  });
 });

@@ -4,6 +4,9 @@ ALTER TABLE "fin_contrato" ADD COLUMN     "detalheLidoEm" TIMESTAMP(3),
 ADD COLUMN     "valorItens" BIGINT,
 ADD COLUMN     "valorItensInicial" BIGINT;
 
+-- AlterTable
+ALTER TABLE "fin_contrato_pncp" ADD COLUMN     "fundamento" TEXT NOT NULL DEFAULT '';
+
 -- CreateTable
 CREATE TABLE "fin_item_contrato" (
     "id" SERIAL NOT NULL,

@@ -1181,6 +1181,7 @@ model ContratoPncp {
   fim              DateTime?
   publicadoEm      DateTime?
   atualizadoNaFonte DateTime?
+  fundamento       String    @default("") // amparo legal da compra: "Lei 14.133/2021, Art. 75, VIII"
   detalhesLidosDe  DateTime? // atualizadoNaFonte de quando termos e documentos foram lidos (null = ler)
   contratoId       Int? // contrato do portal da transparência
   vinculo          String    @default("nao_confirmado") // confirmado | nao_confirmado

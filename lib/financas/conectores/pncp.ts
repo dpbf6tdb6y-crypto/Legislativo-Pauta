@@ -79,6 +79,9 @@ export function partesCompra(numeroControle: string): Ref | null {
 const daCompra = (c: Ref) => `${DADOS}/orgaos/${c.orgaoCnpj}/compras/${c.ano}/${c.sequencial}`;
 export const documentosCompra = async (c: Ref, op?: OpcoesHttp) => (await lista(`${daCompra(c)}/arquivos`, op)).filter(ativo).map(lerDocumento).filter((d) => d.url);
 
+/** Amparo legal que o órgão declarou na compra, como "Lei 14.133/2021, Art. 75, VIII". */
+export const fundamentoCompra = async (c: Ref, op?: OpcoesHttp) => txt((await lerJson<any>(`${CONSULTA}/orgaos/${c.orgaoCnpj}/compras/${c.ano}/${c.sequencial}`, op))?.amparoLegal?.nome);
+
 export interface ItemC { item: number; sequencial: number; descricao: string; unidade: string; quantidade: string; valorUnitario: string; fornecedorDoc: string; data: Date | null }
 /** Itens com preço homologado (o estimado não entra na comparação). */
 export async function itensCompra(c: Ref, op?: OpcoesHttp): Promise<ItemC[]> {

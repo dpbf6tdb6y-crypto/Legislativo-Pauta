@@ -24,6 +24,7 @@ const socioIgual = (s: SocioC) => (/^\*/.test(s.documento) ? `${normalizar(s.nom
 export const falaDePublicidade = (t: string) => /\b(PUBLICIDADE|PUBLICITARI[AO]S?|PROPAGANDA|CAMPANHA INSTITUCIONAL|VEICULACAO)\b/.test(normalizar(t)) && !/\bPUBLICIDADE LEGAL\b/.test(normalizar(t));
 export const citaAtaExterna = (t: string) => /\b(ADESAO (A|AS|DA|DE) (ATA|REGISTRO)|ADESAO ARP|CARONA|ATA DE OUTRO ORGAO)\b/.test(normalizar(t));
 export const ehEmergencial = (t: string) => /\bEMERGENCI(A|AL|AIS)\b/.test(normalizar(t)) && !/\bVEICULOS? DE EMERGENCIA|URGENCIA E EMERGENCIA|LUZ DE EMERGENCIA\b/.test(normalizar(t));
+export const dispensaEmergencial = (amparo: string) => /ART\w* 75 (INCISO )?VIII\b/.test(normalizar(amparo));
 export const citaInstrumento = (t: string) => /\b(TERMO DE (COLABORACAO|FOMENTO|CONVENIO|PARCERIA|COOPERACAO)|TERMO (COLABORACAO|FOMENTO)|CONVENIO|ACORDO DE COOPERACAO|CONTRATO|PARCERIA|CHAMAMENTO|LEI (MUNICIPAL )?N?O? ?\d|RESOLUCAO|EMENDA|T ?[CF] (NO? )?\d+)\b/.test(normalizar(t));
 
 /** O histórico do empenho diz que o serviço foi prestado antes do empenho ou sem cobertura contratual. */
@@ -271,10 +272,10 @@ export const REGRAS_FAVORECIMENTO: DefRegra[] = [
   {
     codigo: 'IC27', versao: 1, gravidade: 'grave', titulo: 'Dispensa emergencial longa ou repetida com a mesma empresa',
     baseLegal: 'Lei 14.133/2021, art. 75, VIII e § 6º; Lei 8.666/1993, art. 24, IV (contratos antigos)', fonteJuridica: LEI, vigenteDesde: '1993-06-22',
-    descricao: 'Aponta contrato por dispensa cujo objeto fala em emergência e que passou do prazo máximo (1 ano na lei nova, 180 dias na antiga, com tolerância de 5 dias para seis meses de calendário), ou que repete, em até um ano, outra dispensa emergencial da mesma empresa na mesma categoria.', condicoes: 'Modalidade dispensa e palavra "emergencial" ou "emergência" no objeto.', dadosNecessarios: 'Modalidade, objeto, vigência e fornecedor.', excecoes: 'Nova emergência diferente da primeira; prazo definido por decisão judicial; entrega já concluída com vigência ainda aberta.',
+    descricao: 'Aponta contrato por dispensa que o PNCP registra no art. 75, VIII, ou cujo objeto fala em emergência, e que passou do prazo máximo (1 ano na lei nova, 180 dias na antiga, com tolerância de 5 dias para seis meses de calendário), ou que repete, em até um ano, outra dispensa emergencial da mesma empresa na mesma categoria.', condicoes: 'Modalidade dispensa e emergência declarada no amparo legal do PNCP ou no objeto.', dadosNecessarios: 'Modalidade, objeto, vigência e fornecedor.', excecoes: 'Nova emergência diferente da primeira; prazo definido por decisão judicial; entrega já concluída com vigência ainda aberta.',
     parametrosPadrao: { diasLeiNova: 366, diasLeiAntiga: 185, intervaloDias: 365 },
     async avaliar(db, p) {
-      const cs = (await base(db)).filter((c) => ehDispensa(c.modalidade) && ehEmergencial(c.objeto) && c.inicio && c.fim), out: Achado[] = [];
+      const cs = (await base(db)).filter((c) => ehDispensa(c.modalidade) && (ehEmergencial(c.objeto) || dispensaEmergencial(c.pncp?.fundamento ?? '')) && c.inicio && c.fim), out: Achado[] = [];
       for (const c of cs) {
         const dias = Math.round((c.fim!.getTime() - c.inicio!.getTime()) / DIA), nova = Number(p.diasLeiNova ?? 366), antiga = Number(p.diasLeiAntiga ?? 185);
         const max = c.regime.regime === 'Lei 8.666/1993' ? antiga : nova, duvida = c.regime.regime === 'indefinido' && dias > antiga && dias <= nova;
@@ -283,7 +284,7 @@ export const REGRAS_FAVORECIMENTO: DefRegra[] = [
         out.push(doContrato(c, 'IC27', {
           resumo: `${nome(c)}: dispensa emergencial ${dias > max || duvida ? `com ${dias} dias de vigência` : ''}${(dias > max || duvida) && anterior ? ' e ' : ''}${anterior ? `depois de outra da mesma empresa, a ${anterior.numero}/${anterior.ano}` : ''}`,
           valorEncontrado: `${dias} dias`, confianca: c.regime.confirmado || dias > nova ? 'media' : 'baixa', gravidade: dias <= max && !anterior ? 'atencao' : undefined,
-          evidencias: [ev('Vigência', `${data(c.inicio)} a ${data(c.fim)}`), ev('Prazo máximo', duvida ? `180 dias pela Lei 8.666 ou 1 ano pela Lei 14.133` : `${max} dias`, c.regime.motivo), ev('Valor', `${brl(c.valorInicial)} no início, ${brl(c.valorAtual)} hoje`), ev('Pago com vínculo confirmado', brl(c.conc.confirmado.pago)), ...(anterior ? [linha(anterior)] : [])],
+          evidencias: [ev('Fundamento', c.pncp?.fundamento || 'o objeto fala em emergência', c.pncp?.fundamento ? PNCP : undefined), ev('Vigência', `${data(c.inicio)} a ${data(c.fim)}`), ev('Prazo máximo', duvida ? `180 dias pela Lei 8.666 ou 1 ano pela Lei 14.133` : `${max} dias`, c.regime.motivo), ev('Valor', `${brl(c.valorInicial)} no início, ${brl(c.valorAtual)} hoje`), ev('Pago com vínculo confirmado', brl(c.conc.confirmado.pago)), ...(anterior ? [linha(anterior)] : [])],
           limitacoes: 'O portal não informa o inciso da dispensa nem o regime jurídico, e o objeto pode ter sido entregue antes do fim da vigência. A regra sobre repetir a empresa tem interpretação do STF: o Jurídico precisa conferir.',
         }));
       }

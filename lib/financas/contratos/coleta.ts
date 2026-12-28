@@ -2,7 +2,7 @@
 // Incremental: guarda até que data já leu e volta 3 dias, porque a fonte pode publicar com atraso. Repetir a coleta não duplica nada.
 import type { DbPrefeitura } from '@/lib/financas/db';
 import { baixarCadastro, lerSancoes, type Cadastro } from '@/lib/financas/conectores/cgu';
-import { contratosPncp, documentosCompra, documentosContrato, documentosTermo, itensCompra, partesCompra, termosPncp, type ContratoPncpC, type DocumentoC } from '@/lib/financas/conectores/pncp';
+import { contratosPncp, documentosCompra, documentosContrato, documentosTermo, fundamentoCompra, itensCompra, partesCompra, termosPncp, type ContratoPncpC, type DocumentoC } from '@/lib/financas/conectores/pncp';
 import { empresaPorCnpj } from '@/lib/financas/conectores/receita';
 import { lerPublico, type OpcoesHttp } from '@/lib/financas/conectores/publico';
 import { extrairCampos, lerPdf } from './documentos';
@@ -121,6 +121,10 @@ async function detalhes(db: DbPrefeitura, prefeituraId: string, op: OpcoesFontes
         listados.push(...(await documentosTermo(p, sequencial, op.http)));
       }
       const compra = partesCompra(p.numeroCompra);
+      if (compra && !p.fundamento) {
+        const fundamento = await fundamentoCompra(compra, op.http).catch(() => ''); // sem ele, o resto do detalhe ainda vale
+        if (fundamento) await db.contratoPncp.updateMany({ where: { numeroCompra: p.numeroCompra }, data: { fundamento } });
+      }
       if (compra && !comprasDaVez.has(p.numeroCompra)) {
         comprasDaVez.add(p.numeroCompra);
         if (!jaTemItens.has(p.numeroCompra)) {
