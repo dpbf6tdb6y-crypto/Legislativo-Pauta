@@ -73,6 +73,10 @@ describe('contas e limites', () => {
 });
 
 describe('áreas de maior risco', () => {
+  it('licença de programa para projetos de engenharia não vira obra', () => {
+    expect(categoria('AQUISIÇÃO DE LICENÇAS PARA USO DO SOFTWARE CAD, PARA ELABORAR PROJETOS DE ENGENHARIA')).toBe('Tecnologia');
+    expect(categoria('EXECUÇÃO DE OBRA DE CONTENÇÃO')).toBe('Obras e engenharia');
+  });
   it('reconhece publicidade, sem confundir com publicação legal', () => {
     expect(falaDePublicidade('SERVIÇOS DE PUBLICIDADE E PROPAGANDA')).toBe(true);
     expect(falaDePublicidade('PUBLICIDADE LEGAL NO DIARIO OFICIAL')).toBe(false);

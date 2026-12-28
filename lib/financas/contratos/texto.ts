@@ -85,6 +85,7 @@ export function cosseno(a: Vetor, b: Vetor): number {
 const CATEGORIAS: [RegExp, string][] = [
   [/\b(PUBLICIDADE|PUBLICITARI[AO]S?|PROPAGANDA|AGENCIA DE COMUNICACAO|MARKETING)\b(?!.*\bSHOW\b)/, 'Publicidade e comunicação'],
   [/\b(LOCACAO|ALUGUEL)( \w+){0,3} IMOVE/, 'Locação de imóvel'],
+  [/\bLICENCAS?\b.{0,40}\bSOFTWARES?\b/, 'Tecnologia'], // licença de programa de projeto não é obra
   [/\b(OBRAS?|PAVIMENTACAO|CONSTRUCAO|REFORMA|ENGENHARIA|DRENAGEM|CONTENCAO)\b/, 'Obras e engenharia'],
   [/\b(MANUTENCAO|CONSERTO|REPARO)\b.*\b(VEICULO|FROTA|MAQUINAS PESADAS)/, 'Manutenção de veículos'],
   [/\b(MEDICAMENTO|HOSPITALAR|MEDIC[OA]S?|SAUDE|EXAMES?|ODONTOLOG)/, 'Saúde'],
